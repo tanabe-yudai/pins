@@ -1,13 +1,27 @@
-require('dotenv').config();
-const pool = require('./config/database');
+import 'dotenv/config';
+import { PoolClient } from 'pg';
+import pool from './config/database';
+import { OrderStatus } from './types';
 
-async function seed() {
-  const client = await pool.connect();
+interface SeedOrder {
+  address: string;
+  lat: number;
+  lng: number;
+  amount: number;
+  eta: string;
+  duration: number;
+  status: OrderStatus;
+  note: string;
+}
+
+async function seed(): Promise<void> {
+  let client: PoolClient | null = null;
   try {
     console.log('Starting seed...');
+    client = await pool.connect();
 
     // Sample orders
-    const orders = [
+    const orders: SeedOrder[] = [
       {
         address: '東京都渋谷区神南1-1-1',
         lat: 35.6627,
@@ -41,7 +55,7 @@ async function seed() {
     ];
 
     for (const order of orders) {
-      const result = await client.query(
+      const result = await client.query<{ id: number }>(
         `INSERT INTO orders (address, lat, lng, amount, eta, duration, status, note)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING *`,
@@ -81,12 +95,14 @@ async function seed() {
     console.error('Error seeding database:', error);
     throw error;
   } finally {
-    client.release();
+    if (client) {
+      client.release();
+    }
     await pool.end();
   }
 }
 
-seed().catch(err => {
+seed().catch((err: Error) => {
   console.error('Seed failed:', err);
   process.exit(1);
 });
