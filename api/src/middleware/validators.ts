@@ -37,32 +37,34 @@ export function validateOrder(
     note?: string;
   };
 
-  // Required fields check
-  if (!address || address.trim() === '') {
-    return next(new AppError('住所は必須です', 400));
-  }
-
-  // String length validation
-  if (address.length > MAX_ADDRESS_LENGTH) {
-    return next(new AppError(`住所は${MAX_ADDRESS_LENGTH}文字以内で入力してください`, 400));
-  }
-
-  if (note && note.length > MAX_NOTE_LENGTH) {
-    return next(new AppError(`備考は${MAX_NOTE_LENGTH}文字以内で入力してください`, 400));
-  }
-
-  // Sanitize string inputs
-  req.body.address = sanitizeString(address);
-  if (note) {
-    req.body.note = sanitizeString(note);
-  }
-
+  // Lat/Lng are always required
   if (lat === undefined || lat === null) {
     return next(new AppError('緯度は必須です', 400));
   }
 
   if (lng === undefined || lng === null) {
     return next(new AppError('経度は必須です', 400));
+  }
+
+  // Address is optional when lat/lng are provided
+  // If address is provided, validate and sanitize it
+  if (address && address.trim() !== '') {
+    if (address.length > MAX_ADDRESS_LENGTH) {
+      return next(new AppError(`住所は${MAX_ADDRESS_LENGTH}文字以内で入力してください`, 400));
+    }
+    req.body.address = sanitizeString(address);
+  } else {
+    // Set empty address if not provided (lat/lng is the primary identifier)
+    req.body.address = '';
+  }
+
+  // Note validation
+  if (note && note.length > MAX_NOTE_LENGTH) {
+    return next(new AppError(`備考は${MAX_NOTE_LENGTH}文字以内で入力してください`, 400));
+  }
+
+  if (note) {
+    req.body.note = sanitizeString(note);
   }
 
   // Type validation

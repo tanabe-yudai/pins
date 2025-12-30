@@ -106,10 +106,19 @@ function handleMapClick(e: L.LeafletMouseEvent): void {
 async function handleFormSubmit(e: Event): Promise<void> {
   e.preventDefault();
 
+  const lat = parseFloat(getElementById<HTMLInputElement>('lat').value);
+  const lng = parseFloat(getElementById<HTMLInputElement>('lng').value);
+
+  // Validate lat/lng are required
+  if (isNaN(lat) || isNaN(lng)) {
+    toast.warning('地図をクリックするかジオコーディングで位置を指定してください');
+    return;
+  }
+
   const formData: CreateOrderRequest = {
-    address: getElementById<HTMLInputElement>('address').value,
-    lat: parseFloat(getElementById<HTMLInputElement>('lat').value),
-    lng: parseFloat(getElementById<HTMLInputElement>('lng').value),
+    address: getElementById<HTMLInputElement>('address').value || '',
+    lat,
+    lng,
     amount: parseInt(getElementById<HTMLInputElement>('amount').value) || null,
     eta: getElementById<HTMLInputElement>('eta').value || null,
     duration: parseInt(getElementById<HTMLInputElement>('duration').value) || null,
@@ -121,6 +130,13 @@ async function handleFormSubmit(e: Event): Promise<void> {
     toast.success('案件を登録しました');
     getElementById<HTMLFormElement>('orderForm').reset();
     setDefaultETA();
+
+    // Remove temporary marker
+    if (tempMarker) {
+      map.removeLayer(tempMarker);
+      tempMarker = null;
+    }
+
     loadOrders();
   } catch (error) {
     console.error('Error creating order:', error);
