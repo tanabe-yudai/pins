@@ -1,0 +1,14 @@
+{
+  "name": "pin-deli-web",
+  "version": "1.0.0",
+  "description": "Pin-Deli Web Frontend",
+  "scripts": {
+    "start": "npx http-server -p 3000"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}
