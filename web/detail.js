@@ -1,3 +1,8 @@
+// Local references to global variables from utils.js
+const API_BASE_URL = window.API_BASE_URL;
+const STATUS_LABELS = window.STATUS_LABELS;
+const STATUS_COLORS = window.STATUS_COLORS;
+
 // Get order ID from URL
 const urlParams = new URLSearchParams(window.location.search);
 const orderId = urlParams.get('id');
@@ -141,7 +146,7 @@ function displayOrderDetail(order) {
 // Open navigation - uses stored order data to avoid redundant API call
 function openNavigationForOrder() {
     if (currentOrder) {
-        openNavigation(currentOrder.lat, currentOrder.lng);
+        window.openNavigation(currentOrder.lat, currentOrder.lng);
     } else {
         alert('注文情報の読み込み中です。しばらくお待ちください。');
     }

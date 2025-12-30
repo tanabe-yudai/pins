@@ -1,3 +1,8 @@
+// Local references to global variables from utils.js
+const API_BASE_URL = window.API_BASE_URL;
+const STATUS_LABELS = window.STATUS_LABELS;
+const STATUS_COLORS = window.STATUS_COLORS;
+
 // Initialize map
 const map = L.map('map').setView([35.6762, 139.6503], 12);
 

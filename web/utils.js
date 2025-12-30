@@ -1,17 +1,17 @@
-// API Configuration
-const API_BASE_URL = window.location.hostname === 'localhost' 
+// Global API Configuration
+window.API_BASE_URL = window.location.hostname === 'localhost' 
     ? 'http://localhost:3001/api'
     : '/api';
 
-// Status labels and colors
-const STATUS_LABELS = {
+// Global Status labels and colors
+window.STATUS_LABELS = {
     pending: '待機中',
     delivering: '配達中',
     delivered: '配達済',
     completed: '下げ膳済'
 };
 
-const STATUS_COLORS = {
+window.STATUS_COLORS = {
     pending: '#f39c12',
     delivering: '#3498db',
     delivered: '#2ecc71',

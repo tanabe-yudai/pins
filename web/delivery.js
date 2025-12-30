@@ -1,3 +1,7 @@
+// Local references to global variables from utils.js
+const API_BASE_URL = window.API_BASE_URL;
+const STATUS_LABELS = window.STATUS_LABELS;
+
 let orders = [];
 
 // Load orders
