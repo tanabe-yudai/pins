@@ -28,16 +28,14 @@ function getGoogleMapsUrl(lat, lng) {
 }
 
 function openNavigation(lat, lng) {
+    const mapsUrl = getGoogleMapsUrl(lat, lng);
+    
     if (isMobileDevice()) {
-        // Try Google Maps app first
-        window.location.href = `google.navigation:q=${lat},${lng}`;
-        
-        // Fallback to web version after a delay
-        setTimeout(() => {
-            window.open(getGoogleMapsUrl(lat, lng), '_blank');
-        }, 1000);
+        // On mobile, just open Google Maps web URL
+        // Modern browsers will prompt to open in the app if installed
+        window.open(mapsUrl, '_blank');
     } else {
         // Desktop: open in new tab
-        window.open(getGoogleMapsUrl(lat, lng), '_blank');
+        window.open(mapsUrl, '_blank');
     }
 }

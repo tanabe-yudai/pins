@@ -2,7 +2,7 @@
 const map = L.map('map').setView([35.6762, 139.6503], 12);
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap contributors'
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(map);
 
 let allOrders = [];
@@ -87,8 +87,24 @@ function displayMap() {
             ${order.address}<br>
             <strong>ステータス:</strong> ${STATUS_LABELS[order.status]}<br>
             ${order.amount ? `<strong>金額:</strong> ¥${order.amount.toLocaleString()}<br>` : ''}
-            <button onclick="goToDetail(${order.id})" style="margin-top: 0.5rem; padding: 0.5rem 1rem; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer;">詳細を見る</button>
+            <button class="popup-detail-btn" data-order-id="${order.id}" style="margin-top: 0.5rem; padding: 0.5rem 1rem; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer;">詳細を見る</button>
         `);
+        
+        // Bind click event after popup opens
+        marker.on('popupopen', function (e) {
+            const popup = e.popup.getElement();
+            if (popup) {
+                const btn = popup.querySelector('.popup-detail-btn');
+                if (btn) {
+                    btn.addEventListener('click', function () {
+                        const id = btn.getAttribute('data-order-id');
+                        if (id) {
+                            goToDetail(id);
+                        }
+                    });
+                }
+            }
+        });
         
         markers.push(marker);
         bounds.push([order.lat, order.lng]);

@@ -100,5 +100,5 @@ async function updateStatus(orderId, newStatus) {
 // Initial load
 loadOrders();
 
-// Auto-refresh every 15 seconds
-setInterval(loadOrders, 15000);
+// Auto-refresh every 30 seconds (aligned with orders.js)
+setInterval(loadOrders, 30000);

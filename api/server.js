@@ -24,7 +24,7 @@ app.use(express.json());
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 100, // Limit each IP to 100 requests per windowMs
-  message: 'Too many requests from this IP, please try again later.',
+  message: { error: 'Too many requests from this IP, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -33,10 +33,13 @@ const limiter = rateLimit({
 app.use('/api/', limiter);
 
 // Stricter rate limiting for geocoding (external API)
+// Nominatim policy: at most 1 request per second
 const geocodeLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 10, // Limit to 10 geocoding requests per minute
-  message: 'Too many geocoding requests, please try again later.',
+  windowMs: 1000, // 1 second
+  max: 1, // Limit to 1 geocoding request per second (per IP)
+  message: { error: 'Too many geocoding requests, please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
 // Health check
@@ -45,6 +48,8 @@ app.get('/api/health', (req, res) => {
 });
 
 // Geocoding endpoint (using OpenStreetMap Nominatim)
+// Note: Nominatim Usage Policy requires at most 1 request per second
+// See: https://operations.osmfoundation.org/policies/nominatim/
 app.post('/api/geocode', geocodeLimiter, async (req, res) => {
   try {
     const { address } = req.body;
@@ -59,7 +64,7 @@ app.post('/api/geocode', geocodeLimiter, async (req, res) => {
         limit: 1
       },
       headers: {
-        'User-Agent': 'PinDeli/1.0'
+        'User-Agent': 'PinDeli/1.0 (Delivery Tracking Application)'
       }
     });
 

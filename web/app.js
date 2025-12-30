@@ -2,10 +2,11 @@
 const map = L.map('map').setView([35.6762, 139.6503], 12);
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap contributors'
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(map);
 
 let markers = [];
+let tempMarker = null; // Track temporary marker for cleanup
 
 // Load existing orders on map
 async function loadOrders() {
@@ -76,8 +77,13 @@ document.getElementById('geocodeBtn').addEventListener('click', async () => {
         // Update map view
         map.setView([result.lat, result.lng], 15);
         
+        // Remove previous temporary marker if exists
+        if (tempMarker) {
+            map.removeLayer(tempMarker);
+        }
+        
         // Add temporary marker
-        L.marker([result.lat, result.lng])
+        tempMarker = L.marker([result.lat, result.lng])
             .addTo(map)
             .bindPopup(address)
             .openPopup();
@@ -97,7 +103,12 @@ map.on('click', (e) => {
     document.getElementById('lat').value = e.latlng.lat.toFixed(6);
     document.getElementById('lng').value = e.latlng.lng.toFixed(6);
     
-    L.marker([e.latlng.lat, e.latlng.lng])
+    // Remove previous temporary marker if exists
+    if (tempMarker) {
+        map.removeLayer(tempMarker);
+    }
+    
+    tempMarker = L.marker([e.latlng.lat, e.latlng.lng])
         .addTo(map)
         .bindPopup('選択位置')
         .openPopup();
@@ -132,6 +143,12 @@ document.getElementById('orderForm').addEventListener('submit', async (e) => {
         
         alert('案件を登録しました');
         document.getElementById('orderForm').reset();
+        
+        // Reset ETA to 30 minutes from now
+        const now = new Date();
+        now.setMinutes(now.getMinutes() + 30);
+        document.getElementById('eta').value = now.toISOString().slice(0, 16);
+        
         loadOrders();
     } catch (error) {
         console.error('Error creating order:', error);

@@ -6,6 +6,9 @@ if (!orderId) {
     window.location.href = 'orders.html';
 }
 
+// Store current order data to avoid redundant API calls
+let currentOrder = null;
+
 // Load order details
 async function loadOrderDetail() {
     try {
@@ -14,8 +17,8 @@ async function loadOrderDetail() {
             throw new Error('Order not found');
         }
         
-        const order = await response.json();
-        displayOrderDetail(order);
+        currentOrder = await response.json();
+        displayOrderDetail(currentOrder);
     } catch (error) {
         console.error('Error loading order:', error);
         alert('案件の読み込みに失敗しました');
@@ -105,7 +108,7 @@ function displayOrderDetail(order) {
     const map = L.map('map').setView([order.lat, order.lng], 15);
     
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
     
     const color = STATUS_COLORS[order.status];
@@ -135,20 +138,13 @@ function displayOrderDetail(order) {
     document.getElementById('historyList').innerHTML = historyHtml || '<div class="empty-state">履歴がありません</div>';
 }
 
-// Open navigation - uses shared utility from utils.js
+// Open navigation - uses stored order data to avoid redundant API call
 function openNavigationForOrder() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const orderId = urlParams.get('id');
-    
-    fetch(`${API_BASE_URL}/orders/${orderId}`)
-        .then(response => response.json())
-        .then(order => {
-            openNavigation(order.lat, order.lng);
-        })
-        .catch(error => {
-            console.error('Error opening navigation:', error);
-            alert('ナビゲーションの起動に失敗しました');
-        });
+    if (currentOrder) {
+        openNavigation(currentOrder.lat, currentOrder.lng);
+    } else {
+        alert('注文情報の読み込み中です。しばらくお待ちください。');
+    }
 }
 
 // Initial load

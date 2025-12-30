@@ -172,6 +172,12 @@ SELECT * FROM status_history;
 
 MIT License - 詳細は [LICENSE](LICENSE) ファイルを参照してください。
 
+### 使用しているサービスとライセンス
+
+- **OpenStreetMap**: 地図データは [OpenStreetMap](https://www.openstreetmap.org/) の貢献者によって提供され、[Open Database License (ODbL)](https://www.openstreetmap.org/copyright) の下でライセンスされています。
+- **Nominatim Geocoding API**: [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) は [usage policy](https://operations.osmfoundation.org/policies/nominatim/) に従って使用されています。
+- **Leaflet.js**: BSD 2-Clause License
+
 ## 作者
 
 田邉 優汰 (tanabe-yudai)
