@@ -90,7 +90,7 @@ function displayOrderDetail(order) {
             </div>
             
             <div style="margin-top: 1.5rem;">
-                <button onclick="openNavigationForOrder()" class="btn-primary">
+                <button id="navButton" class="btn-primary">
                     🗺️ ナビゲーションを起動
                 </button>
             </div>
@@ -108,6 +108,12 @@ function displayOrderDetail(order) {
     `;
     
     document.getElementById('orderDetail').innerHTML = detailHtml;
+    
+    // Add event listener to navigation button
+    const navButton = document.getElementById('navButton');
+    if (navButton) {
+        navButton.addEventListener('click', openNavigationForOrder);
+    }
     
     // Initialize map
     const map = L.map('map').setView([order.lat, order.lng], 15);

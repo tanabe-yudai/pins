@@ -45,7 +45,7 @@ function displayOrders() {
         const amount = order.amount ? `¥${order.amount.toLocaleString()}` : '-';
         
         return `
-            <div class="order-card status-${order.status}" onclick="goToDetail(${order.id})">
+            <div class="order-card status-${order.status}" data-order-id="${order.id}">
                 <div class="order-header">
                     <span class="order-id">#${order.id}</span>
                     <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
@@ -60,6 +60,16 @@ function displayOrders() {
             </div>
         `;
     }).join('');
+    
+    // Add event listeners to order cards
+    document.querySelectorAll('.order-card').forEach(card => {
+        card.addEventListener('click', () => {
+            const orderId = card.getAttribute('data-order-id');
+            if (orderId) {
+                goToDetail(orderId);
+            }
+        });
+    });
 }
 
 // Display map markers

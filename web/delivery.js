@@ -1,6 +1,7 @@
 // Local references to global variables from utils.js
 const API_BASE_URL = window.API_BASE_URL;
 const STATUS_LABELS = window.STATUS_LABELS;
+const openNavigation = window.openNavigation;
 
 let orders = [];
 
@@ -34,7 +35,7 @@ function displayOrders() {
         const amount = order.amount ? `¥${order.amount.toLocaleString()}` : '-';
         
         return `
-            <div class="delivery-card">
+            <div class="delivery-card" data-order-id="${order.id}">
                 <div class="order-header">
                     <span class="order-id">#${order.id}</span>
                     <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
@@ -51,27 +52,46 @@ function displayOrders() {
                 
                 <div class="delivery-actions">
                     ${order.status === 'pending' ? `
-                        <button class="btn-delivering" onclick="updateStatus(${order.id}, 'delivering')">
+                        <button class="btn-delivering" data-action="delivering">
                             🚚 配達開始
                         </button>
                     ` : ''}
                     ${order.status === 'delivering' ? `
-                        <button class="btn-delivered" onclick="updateStatus(${order.id}, 'delivered')">
+                        <button class="btn-delivered" data-action="delivered">
                             ✅ 出前済
                         </button>
                     ` : ''}
                     ${order.status === 'delivered' ? `
-                        <button class="btn-completed" onclick="updateStatus(${order.id}, 'completed')">
+                        <button class="btn-completed" data-action="completed">
                             🍽️ 下げ膳済
                         </button>
                     ` : ''}
-                    <button class="btn-nav" onclick="openNavigation(${order.lat}, ${order.lng})">
+                    <button class="btn-nav" data-action="navigate" data-lat="${order.lat}" data-lng="${order.lng}">
                         🗺️ ナビ起動
                     </button>
                 </div>
             </div>
         `;
     }).join('');
+    
+    // Add event listeners to delivery action buttons
+    document.querySelectorAll('.delivery-card').forEach(card => {
+        const orderId = card.getAttribute('data-order-id');
+        
+        card.querySelectorAll('button[data-action]').forEach(button => {
+            button.addEventListener('click', () => {
+                const action = button.getAttribute('data-action');
+                
+                if (action === 'navigate') {
+                    const lat = parseFloat(button.getAttribute('data-lat'));
+                    const lng = parseFloat(button.getAttribute('data-lng'));
+                    openNavigation(lat, lng);
+                } else {
+                    updateStatus(orderId, action);
+                }
+            });
+        });
+    });
 }
 
 // Update order status
