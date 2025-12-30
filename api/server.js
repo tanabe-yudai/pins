@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
 const axios = require('axios');
+const rateLimit = require('express-rate-limit');
 
 const app = express();
 const port = process.env.PORT || 3001;
@@ -19,13 +20,32 @@ const pool = new Pool({
 app.use(cors());
 app.use(express.json());
 
+// Rate limiting middleware
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per windowMs
+  message: 'Too many requests from this IP, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Apply rate limiting to all API routes
+app.use('/api/', limiter);
+
+// Stricter rate limiting for geocoding (external API)
+const geocodeLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10, // Limit to 10 geocoding requests per minute
+  message: 'Too many geocoding requests, please try again later.',
+});
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
 // Geocoding endpoint (using OpenStreetMap Nominatim)
-app.post('/api/geocode', async (req, res) => {
+app.post('/api/geocode', geocodeLimiter, async (req, res) => {
   try {
     const { address } = req.body;
     if (!address) {
