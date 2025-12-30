@@ -1,15 +1,12 @@
-// Local references to global variables from utils.js
-const API_BASE_URL = window.API_BASE_URL;
-const STATUS_LABELS = window.STATUS_LABELS;
-const openNavigation = window.openNavigation;
+// Delivery page (delivery.html)
+// Depends on: utils.js, api-client.js
 
 let orders = [];
 
 // Load orders
 async function loadOrders() {
     try {
-        const response = await fetch(`${API_BASE_URL}/orders`);
-        orders = await response.json();
+        orders = await apiClient.getOrders();
         displayOrders();
     } catch (error) {
         console.error('Error loading orders:', error);
@@ -31,9 +28,6 @@ function displayOrders() {
     }
     
     deliveryList.innerHTML = activeOrders.map(order => {
-        const eta = order.eta ? new Date(order.eta).toLocaleString('ja-JP') : '-';
-        const amount = order.amount ? `¥${order.amount.toLocaleString()}` : '-';
-        
         return `
             <div class="delivery-card" data-order-id="${order.id}">
                 <div class="order-header">
@@ -44,9 +38,9 @@ function displayOrders() {
                     📍 ${order.address}
                 </div>
                 <div class="order-meta" style="margin-bottom: 0.5rem;">
-                    <span>💰 ${amount}</span>
-                    <span>🕐 ${eta}</span>
-                    ${order.duration ? `<span>⏱️ ${order.duration}分</span>` : ''}
+                    <span>💰 ${formatCurrency(order.amount)}</span>
+                    <span>🕐 ${formatDate(order.eta)}</span>
+                    ${order.duration ? `<span>⏱️ ${formatDuration(order.duration)}</span>` : ''}
                 </div>
                 ${order.note ? `<div style="padding: 0.5rem; background: #f8f9fa; border-radius: 4px; margin-bottom: 0.5rem;">📝 ${order.note}</div>` : ''}
                 
@@ -99,20 +93,9 @@ async function updateStatus(orderId, newStatus) {
     if (!confirm(`ステータスを「${STATUS_LABELS[newStatus]}」に変更しますか？`)) {
         return;
     }
-    
+
     try {
-        const response = await fetch(`${API_BASE_URL}/orders/${orderId}/status`, {
-            method: 'PATCH',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ status: newStatus })
-        });
-        
-        if (!response.ok) {
-            throw new Error('Failed to update status');
-        }
-        
+        await apiClient.updateOrderStatus(orderId, newStatus);
         alert('ステータスを更新しました');
         loadOrders();
     } catch (error) {
@@ -124,5 +107,5 @@ async function updateStatus(orderId, newStatus) {
 // Initial load
 loadOrders();
 
-// Auto-refresh every 30 seconds (aligned with orders.js)
-setInterval(loadOrders, 30000);
+// Auto-refresh
+setInterval(loadOrders, AUTO_REFRESH_INTERVAL);
