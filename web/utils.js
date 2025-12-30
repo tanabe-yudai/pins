@@ -18,6 +18,17 @@ window.STATUS_COLORS = {
     completed: '#95a5a6'
 };
 
+// Map configuration
+window.DEFAULT_MAP_CENTER = [35.6762, 139.6503]; // Tokyo
+window.DEFAULT_MAP_ZOOM = 12;
+
+// Auto refresh interval (milliseconds)
+window.AUTO_REFRESH_INTERVAL = 30000; // 30 seconds
+
+// API Key (set this value to enable authentication)
+// In production, this should be injected via environment variable or config
+window.API_KEY = null; // Set to your API key string to enable auth
+
 // Utility functions
 function isMobileDevice() {
     return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -29,13 +40,21 @@ function getGoogleMapsUrl(lat, lng) {
 
 function openNavigation(lat, lng) {
     const mapsUrl = getGoogleMapsUrl(lat, lng);
-    
-    if (isMobileDevice()) {
-        // On mobile, just open Google Maps web URL
-        // Modern browsers will prompt to open in the app if installed
-        window.open(mapsUrl, '_blank');
-    } else {
-        // Desktop: open in new tab
-        window.open(mapsUrl, '_blank');
-    }
+    window.open(mapsUrl, '_blank');
+}
+
+// Format functions
+function formatDate(dateString) {
+    if (!dateString) return '-';
+    return new Date(dateString).toLocaleString('ja-JP');
+}
+
+function formatCurrency(amount) {
+    if (amount === null || amount === undefined) return '-';
+    return `¥${Number(amount).toLocaleString()}`;
+}
+
+function formatDuration(minutes) {
+    if (minutes === null || minutes === undefined) return '-';
+    return `${minutes}分`;
 }
