@@ -209,29 +209,20 @@ app.put('/api/orders/:id', async (req, res) => {
 
 // Delete order
 app.delete('/api/orders/:id', async (req, res) => {
-  const client = await pool.connect();
   try {
     const { id } = req.params;
     
-    await client.query('BEGIN');
-
-    await client.query('DELETE FROM status_history WHERE order_id = $1', [id]);
-    const result = await client.query('DELETE FROM orders WHERE id = $1 RETURNING *', [id]);
+    // Foreign key constraint with ON DELETE CASCADE will handle status_history deletion
+    const result = await pool.query('DELETE FROM orders WHERE id = $1 RETURNING *', [id]);
 
     if (result.rows.length === 0) {
-      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    await client.query('COMMIT');
-
     res.json({ message: 'Order deleted successfully' });
   } catch (error) {
-    await client.query('ROLLBACK');
     console.error('Error deleting order:', error);
     res.status(500).json({ error: 'Failed to delete order' });
-  } finally {
-    client.release();
   }
 });
 

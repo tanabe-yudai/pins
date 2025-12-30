@@ -1,3 +1,5 @@
+// This file is deprecated - use utils.js instead
+// Keeping for backward compatibility
 const API_BASE_URL = window.location.hostname === 'localhost' 
     ? 'http://localhost:3001/api'
     : '/api';

@@ -82,7 +82,7 @@ function displayOrderDetail(order) {
             </div>
             
             <div style="margin-top: 1.5rem;">
-                <button onclick="openNavigation()" class="btn-primary">
+                <button onclick="openNavigationForOrder()" class="btn-primary">
                     🗺️ ナビゲーションを起動
                 </button>
             </div>
@@ -135,24 +135,15 @@ function displayOrderDetail(order) {
     document.getElementById('historyList').innerHTML = historyHtml || '<div class="empty-state">履歴がありません</div>';
 }
 
-// Open navigation
-function openNavigation() {
+// Open navigation - uses shared utility from utils.js
+function openNavigationForOrder() {
     const urlParams = new URLSearchParams(window.location.search);
     const orderId = urlParams.get('id');
     
     fetch(`${API_BASE_URL}/orders/${orderId}`)
         .then(response => response.json())
         .then(order => {
-            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-            
-            if (isMobile) {
-                window.location.href = `google.navigation:q=${order.lat},${order.lng}`;
-                setTimeout(() => {
-                    window.open(`https://www.google.com/maps/dir/?api=1&destination=${order.lat},${order.lng}`, '_blank');
-                }, 1000);
-            } else {
-                window.open(`https://www.google.com/maps/dir/?api=1&destination=${order.lat},${order.lng}`, '_blank');
-            }
+            openNavigation(order.lat, order.lng);
         })
         .catch(error => {
             console.error('Error opening navigation:', error);

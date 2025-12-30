@@ -97,25 +97,6 @@ async function updateStatus(orderId, newStatus) {
     }
 }
 
-// Open navigation app
-function openNavigation(lat, lng) {
-    // Try to use Google Maps app on mobile, fallback to web
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    
-    if (isMobile) {
-        // Try Google Maps app first
-        window.location.href = `google.navigation:q=${lat},${lng}`;
-        
-        // Fallback to web version after a delay
-        setTimeout(() => {
-            window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');
-        }, 1000);
-    } else {
-        // Desktop: open in new tab
-        window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');
-    }
-}
-
 // Initial load
 loadOrders();
 
