@@ -34,30 +34,30 @@ git clone https://github.com/tanabe-yudai/pin-deli.git
 cd pin-deli
 ```
 
-2. 環境変数を設定
+1. 環境変数を設定
 
 ```bash
 cp .env.example .env
 ```
 
-3. Dockerコンテナを起動
+1. Dockerコンテナを起動
 
 ```bash
 docker-compose up -d
 ```
 
-4. データベースの初期化が完了するまで待機（約10秒）
+1. データベースの初期化が完了するまで待機（約10秒）
 
-5. サンプルデータを投入（オプション）
+2. サンプルデータを投入（オプション）
 
 ```bash
 docker-compose exec api npm run seed
 ```
 
-6. アプリケーションにアクセス
+1. アプリケーションにアクセス
 
-- Web UI: http://localhost:3000
-- API: http://localhost:3001
+- Web UI: <http://localhost:3000>
+- API: <http://localhost:3001>
 
 ## 使い方
 
@@ -96,7 +96,7 @@ docker-compose exec api npm run seed
 ### orders テーブル
 
 | カラム名 | 型 | 説明 |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | id | SERIAL | 主キー |
 | address | TEXT | 配達先住所 |
 | lat | DECIMAL(10,8) | 緯度 |
@@ -112,7 +112,7 @@ docker-compose exec api npm run seed
 ### status_history テーブル
 
 | カラム名 | 型 | 説明 |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | id | SERIAL | 主キー |
 | order_id | INTEGER | 注文ID（外部キー） |
 | status | VARCHAR(50) | ステータス |
