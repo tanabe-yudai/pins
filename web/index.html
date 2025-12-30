@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pin-Deli - 出前進行管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <h1>📍 Pin-Deli</h1>
+            <div class="nav-links">
+                <a href="index.html" class="active">地図・登録</a>
+                <a href="orders.html">案件一覧</a>
+                <a href="delivery.html">配達更新</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="layout">
+            <div class="form-section">
+                <h2>配達先登録</h2>
+                <form id="orderForm">
+                    <div class="form-group">
+                        <label for="address">住所</label>
+                        <input type="text" id="address" required placeholder="例: 東京都渋谷区神南1-1-1">
+                        <button type="button" id="geocodeBtn" class="btn-secondary">ジオコーディング</button>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="lat">緯度</label>
+                            <input type="number" id="lat" step="0.000001" required readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="lng">経度</label>
+                            <input type="number" id="lng" step="0.000001" required readonly>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="amount">金額 (円)</label>
+                        <input type="number" id="amount" placeholder="1500">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="eta">配達予定時刻</label>
+                            <input type="datetime-local" id="eta">
+                        </div>
+                        <div class="form-group">
+                            <label for="duration">所要時間 (分)</label>
+                            <input type="number" id="duration" placeholder="15">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="note">備考</label>
+                        <textarea id="note" rows="3" placeholder="マンション1階"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-primary">登録</button>
+                </form>
+            </div>
+
+            <div class="map-section">
+                <div id="map"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
