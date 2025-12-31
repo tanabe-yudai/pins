@@ -43,6 +43,15 @@ cp .env.example .env
 # GOOGLE_MAPS_API_KEY=あなたのAPIキー
 ```
 
+**環境変数の種類:**
+
+- `GOOGLE_MAPS_API_KEY`: Google Maps APIキー（必須）
+- `VITE_SITE_TITLE`: サイトタイトル（デフォルト: Pin-Deli）
+- `VITE_SITE_TITLE_ICON`: サイトタイトルアイコン（デフォルト: 📍）
+- その他UI関連の環境変数（ナビゲーション、フォームラベル等）
+
+`.env`ファイルで全てのUIテキストをカスタマイズ可能です。変更後は `docker compose restart web` で反映されます。
+
 **Google Maps APIキーの取得方法:**
 
 1. [Google Cloud Console](https://console.cloud.google.com/)にアクセス
