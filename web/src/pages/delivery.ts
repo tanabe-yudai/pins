@@ -28,13 +28,35 @@ async function loadOrders(): Promise<void> {
 }
 
 /**
+ * Status priority for sorting (lower number = higher priority)
+ */
+const STATUS_PRIORITY: Record<OrderStatus, number> = {
+  pending: 1,
+  delivering: 2,
+  delivered: 3,
+  completed: 4
+};
+
+/**
  * Display orders list
  */
 function displayOrders(): void {
-  const activeOrders = orders.filter(
-    (order) =>
-      order.status === 'pending' || order.status === 'delivering' || order.status === 'delivered'
-  );
+  const activeOrders = orders
+    .filter(
+      (order) =>
+        order.status === 'pending' || order.status === 'delivering' || order.status === 'delivered'
+    )
+    .sort((a, b) => {
+      // First, sort by status priority
+      const statusDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
+      if (statusDiff !== 0) return statusDiff;
+
+      // If same status, sort by ETA (earlier first)
+      if (!a.eta && !b.eta) return 0;
+      if (!a.eta) return 1;
+      if (!b.eta) return -1;
+      return new Date(a.eta).getTime() - new Date(b.eta).getTime();
+    });
 
   const deliveryList = getElementById('deliveryList');
 

@@ -714,3 +714,24 @@ textarea {
 [data-theme="dark"] .change-calculator-input input::placeholder {
     color: #6b7280;
 }
+/* Google Maps InfoWindow Styles - Override default styles */
+.gm-style .gm-style-iw-c {
+    background-color: #f0f0f0 !important;
+    padding: 0 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+.gm-style .gm-style-iw-d {
+    overflow: auto !important;
+    max-width: 100% !important;
+}
+
+.gm-style .gm-style-iw-t::after {
+    background: #f0f0f0 !important;
+}
+
+/* Ensure text is visible in InfoWindow */
+.gm-style-iw * {
+    color: #000000 !important;
+}

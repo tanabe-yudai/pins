@@ -114,20 +114,21 @@ export function createOrderInfoWindow(order: Order, options: OrderPopupOptions =
   const amount = formatCurrency(order.amount);
 
   let html = `
-    <div style="padding: 8px;">
-      <strong>#${order.id}</strong><br>
-      ${order.address}<br>
-      <strong>ステータス:</strong> ${status}<br>
+    <div style="padding: 16px !important; min-width: 240px; font-size: 16px; line-height: 2; background-color: #f0f0f0 !important; color: #000000 !important; font-family: sans-serif;">
+      <div style="font-size: 20px; font-weight: 800; margin-bottom: 12px; color: #000000 !important; text-shadow: 0 0 1px #fff;">#${order.id}</div>
+      ${order.customer_name ? `<div style="font-size: 18px; font-weight: 700; margin-bottom: 8px; color: #111111 !important; text-shadow: 0 0 1px #fff;">${order.customer_name}</div>` : ''}
+      <div style="margin-bottom: 8px; color: #000000 !important; font-weight: 600; font-size: 15px;">${order.address}</div>
+      <div style="margin-bottom: 8px; font-size: 15px;"><strong style="color: #000000 !important;">ステータス:</strong> <span style="color: #0066cc !important; font-weight: 700;">${status}</span></div>
   `;
 
   if (amount !== '-') {
-    html += `<strong>金額:</strong> ${amount}<br>`;
+    html += `<div style="margin-bottom: 8px; font-size: 15px;"><strong style="color: #000000 !important;">金額:</strong> <span style="color: #006600 !important; font-weight: 800;">${amount}</span></div>`;
   }
 
   if (options.showDetailButton) {
     html += `
       <button class="popup-detail-btn" data-order-id="${order.id}"
-        style="margin-top: 0.5rem; padding: 0.5rem 1rem; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer;">
+        style="margin-top: 12px; padding: 10px 16px; background: #0066cc !important; color: #ffffff !important; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 700; width: 100%;">
         詳細を見る
       </button>
     `;

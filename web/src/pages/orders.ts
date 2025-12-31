@@ -11,7 +11,7 @@ import { setSanitizedContent } from '../lib/sanitize';
 import { initTheme, toggleTheme } from '../lib/theme';
 import { initSiteTitle } from '../lib/config';
 import { initIcons } from '../lib/icons';
-import type { Order } from '../types';
+import type { Order, OrderStatus } from '../types';
 
 // State
 let map: google.maps.Map;
@@ -34,12 +34,35 @@ async function loadOrders(): Promise<void> {
 }
 
 /**
+ * Status priority for sorting (lower number = higher priority)
+ */
+const STATUS_PRIORITY: Record<OrderStatus, number> = {
+  pending: 1,
+  delivering: 2,
+  delivered: 3,
+  completed: 4
+};
+
+/**
  * Filter orders by current filter
  */
 function getFilteredOrders(): Order[] {
-  return currentFilter === 'all'
+  const filtered = currentFilter === 'all'
     ? allOrders
     : allOrders.filter((order) => order.status === currentFilter);
+
+  // Sort by status priority, then by ETA
+  return filtered.sort((a, b) => {
+    // First, sort by status priority
+    const statusDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
+    if (statusDiff !== 0) return statusDiff;
+
+    // If same status, sort by ETA (earlier first)
+    if (!a.eta && !b.eta) return 0;
+    if (!a.eta) return 1;
+    if (!b.eta) return -1;
+    return new Date(a.eta).getTime() - new Date(b.eta).getTime();
+  });
 }
 
 /**
