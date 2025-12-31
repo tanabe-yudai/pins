@@ -14,7 +14,7 @@
 <body>
     <nav class="navbar">
         <div class="container">
-            <h1><a href="index.html" class="site-title" id="siteTitle">📍 Pin-Deli</a></h1>
+            <h1><a href="orders.html" class="site-title" id="siteTitle">📍 Pin-Deli</a></h1>
             <div class="nav-links">
                 <a href="index.html" class="active">地図・登録</a>
                 <a href="orders.html">案件一覧</a>
@@ -32,6 +32,11 @@
                 <h2>配達先登録</h2>
                 <form id="orderForm">
                     <div class="form-group">
+                        <label for="customerName">お客様名</label>
+                        <input type="text" id="customerName" placeholder="例: 田中様">
+                    </div>
+
+                    <div class="form-group">
                         <label for="address">住所</label>
                         <input type="text" id="address" placeholder="例: 東京都渋谷区神南1-1-1" required>
                         <small>地図をクリックすると住所に自動入力されます</small>
@@ -42,15 +47,9 @@
                         <input type="number" id="amount" placeholder="1500">
                     </div>
 
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="eta">配達予定時刻</label>
-                            <input type="datetime-local" id="eta">
-                        </div>
-                        <div class="form-group">
-                            <label for="duration">所要時間 (分)</label>
-                            <input type="number" id="duration" placeholder="15">
-                        </div>
+                    <div class="form-group">
+                        <label for="eta">配達予定時刻</label>
+                        <input type="datetime-local" id="eta">
                     </div>
 
                     <div class="form-group">

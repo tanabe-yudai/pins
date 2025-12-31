@@ -74,13 +74,13 @@ router.post(
   validateOrder,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { address, lat, lng, amount, eta, duration, note } = req.body as CreateOrderRequest;
+      const { customer_name, address, lat, lng, amount, eta, duration, note } = req.body as CreateOrderRequest;
 
       const result = await pool.query<Order>(
-        `INSERT INTO orders (address, lat, lng, amount, eta, duration, note, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')
+        `INSERT INTO orders (customer_name, address, lat, lng, amount, eta, duration, note, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')
          RETURNING *`,
-        [address, lat, lng, amount ?? null, eta ?? null, duration ?? null, note ?? null]
+        [customer_name ?? null, address, lat, lng, amount ?? null, eta ?? null, duration ?? null, note ?? null]
       );
 
       const order = result.rows[0];
@@ -111,7 +111,7 @@ router.patch(
     let client: PoolClient | null = null;
     try {
       const { id } = req.params;
-      const { status, note } = req.body as UpdateStatusRequest;
+      const { status, note, received_amount } = req.body as UpdateStatusRequest;
 
       client = await pool.connect();
       await client.query('BEGIN');
@@ -129,9 +129,9 @@ router.patch(
       }
 
       await client.query(
-        `INSERT INTO status_history (order_id, status, note)
-         VALUES ($1, $2, $3)`,
-        [id, status, note || `Status changed to ${status}`]
+        `INSERT INTO status_history (order_id, status, note, received_amount)
+         VALUES ($1, $2, $3, $4)`,
+        [id, status, note || `Status changed to ${status}`, received_amount ?? null]
       );
 
       await client.query('COMMIT');
@@ -160,21 +160,22 @@ router.put(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { id } = req.params;
-      const { address, lat, lng, amount, eta, duration, note } = req.body as UpdateOrderRequest;
+      const { customer_name, address, lat, lng, amount, eta, duration, note } = req.body as UpdateOrderRequest;
 
       const result = await pool.query<Order>(
         `UPDATE orders
-         SET address = COALESCE($1, address),
-             lat = COALESCE($2, lat),
-             lng = COALESCE($3, lng),
-             amount = COALESCE($4, amount),
-             eta = COALESCE($5, eta),
-             duration = COALESCE($6, duration),
-             note = COALESCE($7, note),
+         SET customer_name = COALESCE($1, customer_name),
+             address = COALESCE($2, address),
+             lat = COALESCE($3, lat),
+             lng = COALESCE($4, lng),
+             amount = COALESCE($5, amount),
+             eta = COALESCE($6, eta),
+             duration = COALESCE($7, duration),
+             note = COALESCE($8, note),
              updated_at = NOW()
-         WHERE id = $8
+         WHERE id = $9
          RETURNING *`,
-        [address, lat, lng, amount, eta, duration, note, id]
+        [customer_name, address, lat, lng, amount, eta, duration, note, id]
       );
 
       if (result.rows.length === 0) {

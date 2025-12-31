@@ -62,6 +62,8 @@ export const APP_LABELS = {
   filterCompleted: import.meta.env.VITE_FILTER_COMPLETED || '下げ膳済',
 
   // Form labels
+  formCustomerName: import.meta.env.VITE_FORM_CUSTOMER_NAME || 'お客様名',
+  formCustomerNamePlaceholder: import.meta.env.VITE_FORM_CUSTOMER_NAME_PLACEHOLDER || '例: 田中様',
   formAddress: import.meta.env.VITE_FORM_ADDRESS || '住所',
   formAddressPlaceholder: import.meta.env.VITE_FORM_ADDRESS_PLACEHOLDER || '例: 東京都渋谷区神南1-1-1',
   formAddressHelper: import.meta.env.VITE_FORM_ADDRESS_HELPER || '地図をクリックすると住所に自動入力されます',
@@ -81,6 +83,7 @@ export const APP_LABELS = {
 
   // Detail page labels
   detailOrder: import.meta.env.VITE_DETAIL_ORDER || '案件',
+  detailCustomerName: import.meta.env.VITE_DETAIL_CUSTOMER_NAME || 'お客様名',
   detailAddress: import.meta.env.VITE_DETAIL_ADDRESS || '住所',
   detailAmount: import.meta.env.VITE_DETAIL_AMOUNT || '金額',
   detailEta: import.meta.env.VITE_DETAIL_ETA || '配達予定時刻',

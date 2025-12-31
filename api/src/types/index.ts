@@ -12,6 +12,7 @@ export type OrderStatus = 'pending' | 'delivering' | 'delivered' | 'completed';
 /** Order entity from database */
 export interface Order {
   id: number;
+  customer_name: string | null;
   address: string;
   lat: number;
   lng: number;
@@ -30,6 +31,7 @@ export interface StatusHistory {
   order_id: number;
   status: OrderStatus;
   note: string | null;
+  received_amount: number | null;
   changed_at: Date;
 }
 
@@ -44,6 +46,7 @@ export interface OrderWithHistory extends Order {
 
 /** Request to create a new order */
 export interface CreateOrderRequest {
+  customer_name?: string | null;
   address: string;
   lat: number;
   lng: number;
@@ -55,6 +58,7 @@ export interface CreateOrderRequest {
 
 /** Request to update an existing order */
 export interface UpdateOrderRequest {
+  customer_name?: string | null;
   address?: string;
   lat?: number;
   lng?: number;
@@ -68,6 +72,7 @@ export interface UpdateOrderRequest {
 export interface UpdateStatusRequest {
   status: OrderStatus;
   note?: string | null;
+  received_amount?: number | null;
 }
 
 /** Geocoding request */

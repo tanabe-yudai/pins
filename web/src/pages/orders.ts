@@ -5,7 +5,7 @@ import { initMap, createOrderMarker, createOrderInfoWindow, fitMapBounds } from 
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
-import { formatCurrency, formatDate, formatDuration } from '../lib/utils';
+import { formatCurrency, formatDate } from '../lib/utils';
 import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initTheme, toggleTheme } from '../lib/theme';
@@ -64,13 +64,16 @@ function displayOrders(): void {
       <div class="order-card status-${order.status}" data-order-id="${order.id}">
         <div class="order-header">
           <span class="order-id">#${order.id}</span>
-          <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
+            <button class="btn-delete" data-delete="${order.id}" title="削除" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; color: #dc3545; padding: 0.25rem;">🗑️</button>
+          </div>
         </div>
+        ${order.customer_name ? `<div style="font-weight: 600; font-size: 1.1rem; margin-bottom: 0.25rem;">${order.customer_name}</div>` : ''}
         <div class="order-address">${order.address}</div>
         <div class="order-meta">
           <span>💰 ${formatCurrency(order.amount)}</span>
           <span>🕐 ${formatDate(order.eta)}</span>
-          ${order.duration ? `<span>⏱️ ${formatDuration(order.duration)}</span>` : ''}
         </div>
         ${order.note ? `<div style="margin-top: 0.5rem; font-size: 0.9rem; color: #777;">📝 ${order.note}</div>` : ''}
       </div>
@@ -82,10 +85,25 @@ function displayOrders(): void {
 
   // Add event listeners to order cards
   document.querySelectorAll('.order-card').forEach((card) => {
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (e) => {
+      // Don't navigate if clicking delete button
+      if ((e.target as HTMLElement).closest('.btn-delete')) {
+        return;
+      }
       const orderId = card.getAttribute('data-order-id');
       if (orderId) {
         goToDetail(orderId);
+      }
+    });
+  });
+
+  // Add event listeners to delete buttons
+  document.querySelectorAll<HTMLButtonElement>('.btn-delete').forEach((button) => {
+    button.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const orderId = button.getAttribute('data-delete');
+      if (orderId) {
+        await handleDeleteOrder(orderId);
       }
     });
   });
@@ -156,6 +174,24 @@ function handleFilterChange(status: string): void {
  */
 function goToDetail(orderId: string): void {
   window.location.href = `detail.html?id=${orderId}`;
+}
+
+/**
+ * Handle order deletion
+ */
+async function handleDeleteOrder(orderId: string): Promise<void> {
+  if (!confirm('この案件を削除してもよろしいですか？')) {
+    return;
+  }
+
+  try {
+    await api.deleteOrder(orderId);
+    toast.success('案件を削除しました');
+    await loadOrders();
+  } catch (error) {
+    console.error('Error deleting order:', error);
+    toast.error('案件の削除に失敗しました');
+  }
 }
 
 /**

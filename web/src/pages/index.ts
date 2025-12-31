@@ -160,12 +160,12 @@ async function handleFormSubmit(e: Event): Promise<void> {
   }
 
   const formData: CreateOrderRequest = {
+    customer_name: getElementById<HTMLInputElement>('customerName').value.trim() || null,
     address,
     lat: selectedCoordinates?.lat ?? 0,
     lng: selectedCoordinates?.lng ?? 0,
     amount: parseInt(getElementById<HTMLInputElement>('amount').value) || null,
     eta: getElementById<HTMLInputElement>('eta').value || null,
-    duration: parseInt(getElementById<HTMLInputElement>('duration').value) || null,
     note: getElementById<HTMLTextAreaElement>('note').value || null
   };
 

@@ -123,13 +123,19 @@ export async function updateOrder(id: number | string, data: Partial<CreateOrder
  * @param id - Order ID
  * @param status - New status
  * @param note - Optional note
+ * @param received_amount - Optional received amount for change calculation
  */
 export async function updateOrderStatus(
   id: number | string,
   status: string,
-  note: string | null = null
+  note: string | null = null,
+  received_amount: number | null = null
 ): Promise<Order> {
-  const body: UpdateStatusRequest = { status: status as UpdateStatusRequest['status'], note };
+  const body: UpdateStatusRequest = {
+    status: status as UpdateStatusRequest['status'],
+    note,
+    received_amount
+  };
   const order = await request<Order>(`/orders/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify(body)
