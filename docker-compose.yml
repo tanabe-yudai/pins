@@ -57,6 +57,7 @@ services:
       - api
     volumes:
       - ./web/src:/app/src
+      - ./web/.env:/app/.env
       - ./web/index.html:/app/index.html
       - ./web/orders.html:/app/orders.html
       - ./web/delivery.html:/app/delivery.html

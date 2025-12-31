@@ -31,6 +31,16 @@ body {
     font-weight: var(--font-weight-bold, 700);
 }
 
+.site-title {
+    color: var(--color-text-inverse, white);
+    text-decoration: none;
+    transition: opacity var(--transition-fast, 150ms);
+}
+
+.site-title:hover {
+    opacity: 0.8;
+}
+
 .nav-links {
     display: flex;
     gap: 1.5rem;

@@ -36,3 +36,66 @@ export const STATUS_COLORS: StatusColors = {
   delivered: '#2ecc71',
   completed: '#95a5a6'
 };
+
+/** Application text labels (from environment variables with fallbacks) */
+export const APP_LABELS = {
+  // Site title
+  siteTitle: import.meta.env.VITE_SITE_TITLE || 'Pin-Deli',
+  siteTitleIcon: import.meta.env.VITE_SITE_TITLE_ICON || '📍',
+
+  // Navigation
+  navMapRegister: import.meta.env.VITE_NAV_MAP_REGISTER || '地図・登録',
+  navOrderList: import.meta.env.VITE_NAV_ORDER_LIST || '案件一覧',
+  navDeliveryUpdate: import.meta.env.VITE_NAV_DELIVERY_UPDATE || '配達更新',
+
+  // Page titles
+  pageMapRegister: import.meta.env.VITE_PAGE_MAP_REGISTER || '配達先登録',
+  pageOrderList: import.meta.env.VITE_PAGE_ORDER_LIST || '案件一覧',
+  pageDeliveryUpdate: import.meta.env.VITE_PAGE_DELIVERY_UPDATE || '配達更新',
+  pageOrderDetail: import.meta.env.VITE_PAGE_ORDER_DETAIL || '案件詳細',
+
+  // Filter buttons
+  filterAll: import.meta.env.VITE_FILTER_ALL || '全て',
+  filterPending: import.meta.env.VITE_FILTER_PENDING || '待機中',
+  filterDelivering: import.meta.env.VITE_FILTER_DELIVERING || '配達中',
+  filterDelivered: import.meta.env.VITE_FILTER_DELIVERED || '配達済',
+  filterCompleted: import.meta.env.VITE_FILTER_COMPLETED || '下げ膳済',
+
+  // Form labels
+  formAddress: import.meta.env.VITE_FORM_ADDRESS || '住所',
+  formAddressPlaceholder: import.meta.env.VITE_FORM_ADDRESS_PLACEHOLDER || '例: 東京都渋谷区神南1-1-1',
+  formAddressHelper: import.meta.env.VITE_FORM_ADDRESS_HELPER || '地図をクリックすると住所に自動入力されます',
+  formAmount: import.meta.env.VITE_FORM_AMOUNT || '金額 (円)',
+  formAmountPlaceholder: import.meta.env.VITE_FORM_AMOUNT_PLACEHOLDER || '1500',
+  formEta: import.meta.env.VITE_FORM_ETA || '配達予定時刻',
+  formDuration: import.meta.env.VITE_FORM_DURATION || '所要時間 (分)',
+  formDurationPlaceholder: import.meta.env.VITE_FORM_DURATION_PLACEHOLDER || '15',
+  formNote: import.meta.env.VITE_FORM_NOTE || '備考',
+  formNotePlaceholder: import.meta.env.VITE_FORM_NOTE_PLACEHOLDER || 'マンション1階',
+  formSubmit: import.meta.env.VITE_FORM_SUBMIT || '登録',
+
+  // Buttons
+  btnCurrentLocation: import.meta.env.VITE_BTN_CURRENT_LOCATION || '📍 現在地',
+  btnNavigation: import.meta.env.VITE_BTN_NAVIGATION || '🗺️ ナビゲーションを起動',
+  btnBackToList: import.meta.env.VITE_BTN_BACK_TO_LIST || '← 案件一覧に戻る',
+
+  // Detail page labels
+  detailOrder: import.meta.env.VITE_DETAIL_ORDER || '案件',
+  detailAddress: import.meta.env.VITE_DETAIL_ADDRESS || '住所',
+  detailAmount: import.meta.env.VITE_DETAIL_AMOUNT || '金額',
+  detailEta: import.meta.env.VITE_DETAIL_ETA || '配達予定時刻',
+  detailDuration: import.meta.env.VITE_DETAIL_DURATION || '所要時間',
+  detailNote: import.meta.env.VITE_DETAIL_NOTE || '備考',
+  detailCreatedAt: import.meta.env.VITE_DETAIL_CREATED_AT || '作成日時',
+  detailUpdatedAt: import.meta.env.VITE_DETAIL_UPDATED_AT || '更新日時',
+  detailMap: import.meta.env.VITE_DETAIL_MAP || '地図',
+  detailStatusHistory: import.meta.env.VITE_DETAIL_STATUS_HISTORY || 'ステータス履歴',
+  detailNoHistory: import.meta.env.VITE_DETAIL_NO_HISTORY || '履歴がありません',
+
+  // Empty states
+  emptyOrders: import.meta.env.VITE_EMPTY_ORDERS || '案件がありません',
+  emptyFiltered: import.meta.env.VITE_EMPTY_FILTERED || '該当する案件がありません',
+
+  // Theme
+  themeToggleLabel: import.meta.env.VITE_THEME_TOGGLE_LABEL || 'テーマ切り替え'
+} as const;
