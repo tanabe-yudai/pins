@@ -3,18 +3,21 @@
 ## Completed Features
 
 ### 1. Project Structure ✅
+
 - `/api` - Backend API service (Node.js/Express)
 - `/web` - Frontend web application (HTML/CSS/JavaScript)
 - `/db` - Database initialization scripts (PostgreSQL)
 
 ### 2. Docker Compose Configuration ✅
+
 - **Database (db)**: PostgreSQL 15 with automatic schema initialization
 - **API (api)**: Node.js backend on port 3001
 - **Web (web)**: HTTP server for static frontend on port 3000
 - All services properly orchestrated with health checks
 
 ### 3. Database Schema ✅
-- **orders table**: 
+
+- **orders table**:
   - id, address, lat, lng, amount, eta, duration, status, note
   - created_at, updated_at timestamps
 - **status_history table**:
@@ -22,6 +25,7 @@
 - Proper indexes for performance
 
 ### 4. API Endpoints ✅
+
 - `GET /api/health` - Health check
 - `POST /api/geocode` - Address to coordinates conversion (rate limited)
 - `GET /api/orders` - List all orders
@@ -34,7 +38,8 @@
 
 ### 5. Web Frontend ✅
 
-#### Pages:
+#### Pages
+
 1. **index.html** - Store registration view
    - Interactive map (OpenStreetMap + Leaflet.js)
    - Address input with geocoding
@@ -59,7 +64,8 @@
    - Navigation integration
    - Auto-refresh every 15 seconds
 
-#### Shared Components:
+#### Shared Components
+
 - **utils.js** - Shared utility functions
   - Mobile detection
   - Google Maps URL generation
@@ -69,6 +75,7 @@
 ### 6. Vertical Slice Functionality ✅
 
 **Create → Display → Update workflow:**
+
 1. Store opens `index.html` and registers delivery order
 2. Address is geocoded to coordinates automatically
 3. Order appears in `orders.html` list and on map
@@ -78,12 +85,14 @@
 7. History tracked in `status_history` table
 
 ### 7. Configuration & Documentation ✅
+
 - `.env.example` - Environment configuration template
 - `README.md` - Comprehensive setup and usage instructions
 - `.gitignore` - Excludes node_modules, .env, etc.
 - `seed.js` - Sample data for testing (3 orders with different statuses)
 
 ### 8. Code Quality ✅
+
 - No code duplication (extracted shared utilities)
 - Proper error handling
 - Rate limiting for security
@@ -93,12 +102,14 @@
 - Clean separation of concerns
 
 ## Status Color Coding
+
 - 🟠 Orange (pending) - 待機中
 - 🔵 Blue (delivering) - 配達中
 - 🟢 Green (delivered) - 配達済
 - ⚪ Gray (completed) - 下げ膳済
 
 ## Quick Start
+
 ```bash
 # Copy environment variables
 cp .env.example .env
@@ -115,6 +126,7 @@ docker compose exec api npm run seed
 ```
 
 ## Technology Stack
+
 - **Frontend**: HTML5, CSS3, JavaScript (ES6+), Leaflet.js 1.9.4
 - **Backend**: Node.js 18, Express 4.18.2
 - **Database**: PostgreSQL 15
@@ -125,4 +137,5 @@ docker compose exec api npm run seed
 - **Security**: express-rate-limit
 
 ## License
-MIT License - See LICENSE file
+
+MIT License - See [LICENSE file](LICENSE)
