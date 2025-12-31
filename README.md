@@ -50,7 +50,11 @@ cp .env.example .env
 - `VITE_SITE_TITLE_ICON`: サイトタイトルアイコン（デフォルト: 📍）
 - その他UI関連の環境変数（ナビゲーション、フォームラベル等）
 
-`.env`ファイルで全てのUIテキストをカスタマイズ可能です。変更後は `docker compose restart web` で反映されます。
+`.env`ファイルで全てのUIテキストをカスタマイズ可能です。変更後は以下のコマンドで反映されます：
+
+```bash
+docker compose up -d --force-recreate web
+```
 
 **Google Maps APIキーの取得方法:**
 
