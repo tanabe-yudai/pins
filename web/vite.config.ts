@@ -17,6 +17,11 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
+    allowedHosts: [
+      'deli.suzukiya-t.com',
+      'localhost',
+      '.suzukiya-t.com', // サブドメイン全て許可
+    ],
     proxy: {
       '/api': {
         target: 'http://api:3001',

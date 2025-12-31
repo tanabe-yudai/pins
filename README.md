@@ -170,6 +170,45 @@ docker-compose exec api npm run seed
 
 - `GET /api/health` - ヘルスチェック
 
+## 本番環境へのデプロイ
+
+### VM インスタンスへのデプロイ（最もシンプル）
+
+GCP Compute EngineやAWS EC2などのVMインスタンスに直接デプロイする方法です。
+
+```bash
+# 1. VMインスタンスを作成（Ubuntu 22.04推奨）
+# 2. Docker & Docker Composeをインストール
+# 3. リポジトリをクローン
+git clone https://github.com/tanabe-yudai/pin-deli.git
+cd pin-deli
+
+# 4. 環境変数を設定
+cp .env.example .env
+# .envファイルを編集（VITE_GOOGLE_MAPS_API_KEY等）
+
+# 5. アプリケーションを起動
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+**コスト**: 月額 $7-20（GCP e2-microからe2-small）
+**所要時間**: 約30分
+
+詳細な手順は [DEPLOYMENT_VM.md](DEPLOYMENT_VM.md) を参照してください。
+
+### Railway へのデプロイ（PaaS）
+
+Railwayは docker-compose に対応しており、GitHubから自動デプロイできます。
+
+詳細な手順は [DEPLOYMENT.md](DEPLOYMENT.md) を参照してください。
+
+### その他のデプロイ先
+
+- **AWS EC2**: VMインスタンス（VM手順と同様）
+- **Google Cloud Run**: コンテナベースのサーバーレス
+- **Render**: docker-compose 対応、無料プランあり
+- **DigitalOcean Droplets**: シンプルなVMサービス
+
 ## 開発
 
 ### ローカル開発環境
