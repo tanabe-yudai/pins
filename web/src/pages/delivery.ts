@@ -7,6 +7,7 @@ import { getElementById, openNavigation, formatCurrency, formatDate, formatDurat
 import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initTheme, toggleTheme } from '../lib/theme';
+import { initSiteTitle } from '../lib/config';
 import { initIcons } from '../lib/icons';
 import type { Order, OrderStatus } from '../types';
 
@@ -149,6 +150,7 @@ async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<vo
 function init(): void {
   // Initialize theme
   initTheme();
+  initSiteTitle();
 
   // Theme toggle button
   const themeToggle = getElementById('themeToggle');

@@ -7,6 +7,7 @@ import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
 import { initTheme, toggleTheme } from '../lib/theme';
 import { initIcons } from '../lib/icons';
+import { initSiteTitle } from '../lib/config';
 import type { Order, CreateOrderRequest } from '../types';
 
 // State
@@ -203,8 +204,9 @@ function setDefaultETA(): void {
  * Initialize page
  */
 async function init(): Promise<void> {
-  // Initialize theme
+  // Initialize theme and site title
   initTheme();
+  initSiteTitle();
 
   // Theme toggle button
   const themeToggle = getElementById('themeToggle');

@@ -99,3 +99,13 @@ export const APP_LABELS = {
   // Theme
   themeToggleLabel: import.meta.env.VITE_THEME_TOGGLE_LABEL || 'テーマ切り替え'
 } as const;
+
+/**
+ * Initialize site title from environment variables
+ */
+export function initSiteTitle(): void {
+  const siteTitleElement = document.getElementById('siteTitle');
+  if (siteTitleElement) {
+    siteTitleElement.textContent = `${APP_LABELS.siteTitleIcon} ${APP_LABELS.siteTitle}`;
+  }
+}

@@ -9,6 +9,7 @@ import { formatCurrency, formatDate, formatDuration } from '../lib/utils';
 import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initTheme, toggleTheme } from '../lib/theme';
+import { initSiteTitle } from '../lib/config';
 import { initIcons } from '../lib/icons';
 import type { Order } from '../types';
 
@@ -163,6 +164,7 @@ function goToDetail(orderId: string): void {
 async function init(): Promise<void> {
   // Initialize theme
   initTheme();
+  initSiteTitle();
 
   // Theme toggle button
   const themeToggle = getElementById('themeToggle');
