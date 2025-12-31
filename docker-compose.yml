@@ -39,9 +39,9 @@ services:
       - ./api/src:/app/src
       - ./api/package.json:/app/package.json
       - ./api/tsconfig.json:/app/tsconfig.json
-      - /app/node_modules
+      - api_node_modules:/app/node_modules
       - /app/dist
-    command: npm run dev:watch
+    command: sh -c "npm install && npm run dev:watch"
 
   web:
     build:
@@ -67,4 +67,5 @@ services:
 
 volumes:
   postgres_data:
+  api_node_modules:
   web_node_modules:
