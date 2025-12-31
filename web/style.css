@@ -611,3 +611,106 @@ textarea {
         max-width: none;
     }
 }
+
+/* Delivery Page Styles */
+.delivery-customer-name {
+    font-weight: 700;
+    font-size: 1.3rem;
+    margin: 0.5rem 0;
+    color: var(--color-text-primary, #2c3e50);
+}
+
+.delivery-note {
+    padding: 0.5rem;
+    background: var(--color-bg-tertiary, #f8f9fa);
+    border-radius: 4px;
+    margin-bottom: 0.5rem;
+    color: var(--color-text-primary, #333);
+}
+
+/* Change Calculator Styles */
+.change-calculator {
+    margin: 1rem 0;
+    padding: 1rem;
+    background: var(--color-bg-primary, #f0f8ff);
+    border-radius: 8px;
+    border: 2px solid var(--color-primary, #3498db);
+}
+
+.change-calculator-title {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: var(--color-text-primary, #2c3e50);
+}
+
+.change-calculator-input {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.change-calculator-input label {
+    color: var(--color-text-primary, #333);
+}
+
+.change-calculator-input input {
+    flex: 1;
+    padding: 0.5rem;
+    border: 1px solid var(--color-border, #ccc);
+    border-radius: 4px;
+    font-size: 1rem;
+    background: var(--color-input-bg, white);
+    color: var(--color-text-primary, #333);
+}
+
+.change-calculator-input span {
+    color: var(--color-text-primary, #333);
+}
+
+.change-display {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-success, #27ae60);
+    text-align: center;
+    min-height: 2rem;
+}
+
+/* Dark Mode Overrides for Change Calculator */
+[data-theme="dark"] .delivery-customer-name {
+    color: #e5e7eb;
+}
+
+[data-theme="dark"] .delivery-note {
+    background: #374151;
+    color: #d1d5db;
+}
+
+[data-theme="dark"] .change-calculator {
+    background: #1f2937;
+    border-color: #3b82f6;
+}
+
+[data-theme="dark"] .change-calculator-title {
+    color: #e5e7eb;
+}
+
+[data-theme="dark"] .change-calculator-input label,
+[data-theme="dark"] .change-calculator-input span {
+    color: #d1d5db;
+}
+
+[data-theme="dark"] .change-calculator-input input {
+    background: #374151;
+    color: #e5e7eb;
+    border-color: #4b5563;
+}
+
+[data-theme="dark"] .change-calculator-input input:focus {
+    border-color: #3b82f6;
+    background: #1f2937;
+}
+
+[data-theme="dark"] .change-calculator-input input::placeholder {
+    color: #6b7280;
+}

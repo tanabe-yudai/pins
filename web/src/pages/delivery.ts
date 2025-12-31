@@ -55,7 +55,7 @@ function displayOrders(): void {
           <span class="order-id">#${order.id}</span>
           <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
         </div>
-        ${order.customer_name ? `<div style="font-weight: 700; font-size: 1.3rem; margin: 0.5rem 0; color: #2c3e50;">${order.customer_name}</div>` : ''}
+        ${order.customer_name ? `<div class="delivery-customer-name">${order.customer_name}</div>` : ''}
         <div class="order-address" style="margin: 0.5rem 0; font-size: 1.1rem;">
           📍 ${order.address}
         </div>
@@ -63,14 +63,14 @@ function displayOrders(): void {
           <span>💰 ${formatCurrency(order.amount)}</span>
           <span>🕐 ${formatDate(order.eta)}</span>
         </div>
-        ${order.note ? `<div style="padding: 0.5rem; background: #f8f9fa; border-radius: 4px; margin-bottom: 0.5rem;">📝 ${order.note}</div>` : ''}
+        ${order.note ? `<div class="delivery-note">📝 ${order.note}</div>` : ''}
 
         ${
-          (order.status === 'delivering' || order.status === 'delivered') && order.amount
+          order.status === 'delivering' && order.amount
             ? `
-        <div style="margin: 1rem 0; padding: 1rem; background: #f0f8ff; border-radius: 8px; border: 2px solid #3498db;">
-          <div style="font-weight: 600; margin-bottom: 0.5rem; color: #2c3e50;">💴 お釣り計算</div>
-          <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+        <div class="change-calculator">
+          <div class="change-calculator-title">💴 お釣り計算</div>
+          <div class="change-calculator-input">
             <label style="min-width: 80px;">受取金額:</label>
             <input
               type="number"
@@ -78,11 +78,10 @@ function displayOrders(): void {
               data-order-id="${order.id}"
               data-amount="${order.amount}"
               placeholder="受け取った金額"
-              style="flex: 1; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem;"
             />
             <span style="min-width: 30px; text-align: right;">円</span>
           </div>
-          <div class="change-display" data-order-id="${order.id}" style="font-size: 1.5rem; font-weight: 700; color: #27ae60; text-align: center; min-height: 2rem;"></div>
+          <div class="change-display" data-order-id="${order.id}"></div>
         </div>
         `
             : ''
