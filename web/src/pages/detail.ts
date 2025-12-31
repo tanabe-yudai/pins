@@ -7,6 +7,8 @@ import { toast } from '../lib/toast';
 import { getElementById, openNavigation, formatCurrency, formatDate, formatDuration } from '../lib/utils';
 import { STATUS_LABELS } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
+import { initTheme, toggleTheme } from '../lib/theme';
+import { initIcons } from '../lib/icons';
 import type { OrderWithHistory } from '../types';
 
 // Get order ID from URL
@@ -184,7 +186,19 @@ function openNavigationForOrder(): void {
  * Initialize page
  */
 function init(): void {
+  // Initialize theme
+  initTheme();
+
+  // Theme toggle button
+  const themeToggle = getElementById('themeToggle');
+  if (themeToggle) {
+    themeToggle.addEventListener('click', toggleTheme);
+  }
+
   loadOrderDetail();
+
+  // Initialize Lucide icons
+  initIcons();
 }
 
 // Initialize when DOM is ready

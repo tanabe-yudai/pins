@@ -6,6 +6,8 @@ import { toast } from '../lib/toast';
 import { getElementById, openNavigation, formatCurrency, formatDate, formatDuration } from '../lib/utils';
 import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
+import { initTheme, toggleTheme } from '../lib/theme';
+import { initIcons } from '../lib/icons';
 import type { Order, OrderStatus } from '../types';
 
 // State
@@ -145,11 +147,23 @@ async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<vo
  * Initialize page
  */
 function init(): void {
+  // Initialize theme
+  initTheme();
+
+  // Theme toggle button
+  const themeToggle = getElementById('themeToggle');
+  if (themeToggle) {
+    themeToggle.addEventListener('click', toggleTheme);
+  }
+
   // Initial load
   loadOrders();
 
   // Auto-refresh
   setInterval(loadOrders, AUTO_REFRESH_INTERVAL);
+
+  // Initialize Lucide icons
+  initIcons();
 }
 
 // Initialize when DOM is ready

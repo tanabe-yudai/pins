@@ -8,6 +8,8 @@ import { getElementById } from '../lib/utils';
 import { formatCurrency, formatDate, formatDuration } from '../lib/utils';
 import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
+import { initTheme, toggleTheme } from '../lib/theme';
+import { initIcons } from '../lib/icons';
 import type { Order } from '../types';
 
 // State
@@ -159,6 +161,15 @@ function goToDetail(orderId: string): void {
  * Initialize page
  */
 async function init(): Promise<void> {
+  // Initialize theme
+  initTheme();
+
+  // Theme toggle button
+  const themeToggle = getElementById('themeToggle');
+  if (themeToggle) {
+    themeToggle.addEventListener('click', toggleTheme);
+  }
+
   try {
     // Initialize map
     map = await initMap('map');
@@ -182,6 +193,9 @@ async function init(): Promise<void> {
     console.error('Error initializing page:', error);
     toast.error('ページの初期化に失敗しました');
   }
+
+  // Initialize Lucide icons
+  initIcons();
 }
 
 // Initialize when DOM is ready

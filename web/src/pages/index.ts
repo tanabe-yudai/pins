@@ -5,6 +5,8 @@ import { initMap, createOrderMarker, createOrderInfoWindow, reverseGeocode, getC
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
+import { initTheme, toggleTheme } from '../lib/theme';
+import { initIcons } from '../lib/icons';
 import type { Order, CreateOrderRequest } from '../types';
 
 // State
@@ -201,6 +203,15 @@ function setDefaultETA(): void {
  * Initialize page
  */
 async function init(): Promise<void> {
+  // Initialize theme
+  initTheme();
+
+  // Theme toggle button
+  const themeToggle = getElementById('themeToggle');
+  if (themeToggle) {
+    themeToggle.addEventListener('click', toggleTheme);
+  }
+
   try {
     // Initialize map
     map = await initMap('map');
@@ -236,6 +247,9 @@ async function init(): Promise<void> {
     console.error('Error initializing map:', error);
     toast.error('地図の初期化に失敗しました。Google Maps APIキーを確認してください。');
   }
+
+  // Initialize Lucide icons
+  initIcons();
 }
 
 // Initialize when DOM is ready
