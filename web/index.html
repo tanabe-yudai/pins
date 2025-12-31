@@ -24,20 +24,9 @@
                 <h2>配達先登録</h2>
                 <form id="orderForm">
                     <div class="form-group">
-                        <label for="address">住所 <small>(地図クリック時は任意)</small></label>
-                        <input type="text" id="address" placeholder="例: 東京都渋谷区神南1-1-1">
-                        <button type="button" id="geocodeBtn" class="btn-secondary">ジオコーディング</button>
-                    </div>
-                    
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="lat">緯度</label>
-                            <input type="number" id="lat" step="0.000001" required readonly>
-                        </div>
-                        <div class="form-group">
-                            <label for="lng">経度</label>
-                            <input type="number" id="lng" step="0.000001" required readonly>
-                        </div>
+                        <label for="address">住所</label>
+                        <input type="text" id="address" placeholder="例: 東京都渋谷区神南1-1-1" required>
+                        <small>地図をクリックすると住所に自動入力されます</small>
                     </div>
 
                     <div class="form-group">

@@ -66,29 +66,43 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 // ========================================
 
 /**
+ * Convert order coordinates from string to number
+ */
+function normalizeOrder<T extends Order>(order: T): T {
+  return {
+    ...order,
+    lat: typeof order.lat === 'string' ? parseFloat(order.lat) : order.lat,
+    lng: typeof order.lng === 'string' ? parseFloat(order.lng) : order.lng
+  };
+}
+
+/**
  * Get all orders
  */
-export function getOrders(): Promise<Order[]> {
-  return request<Order[]>('/orders');
+export async function getOrders(): Promise<Order[]> {
+  const orders = await request<Order[]>('/orders');
+  return orders.map(normalizeOrder);
 }
 
 /**
  * Get a single order by ID
  * @param id - Order ID
  */
-export function getOrder(id: number | string): Promise<OrderWithHistory> {
-  return request<OrderWithHistory>(`/orders/${id}`);
+export async function getOrder(id: number | string): Promise<OrderWithHistory> {
+  const order = await request<OrderWithHistory>(`/orders/${id}`);
+  return normalizeOrder(order);
 }
 
 /**
  * Create a new order
  * @param data - Order data
  */
-export function createOrder(data: CreateOrderRequest): Promise<Order> {
-  return request<Order>('/orders', {
+export async function createOrder(data: CreateOrderRequest): Promise<Order> {
+  const order = await request<Order>('/orders', {
     method: 'POST',
     body: JSON.stringify(data)
   });
+  return normalizeOrder(order);
 }
 
 /**
@@ -96,11 +110,12 @@ export function createOrder(data: CreateOrderRequest): Promise<Order> {
  * @param id - Order ID
  * @param data - Update data
  */
-export function updateOrder(id: number | string, data: Partial<CreateOrderRequest>): Promise<Order> {
-  return request<Order>(`/orders/${id}`, {
+export async function updateOrder(id: number | string, data: Partial<CreateOrderRequest>): Promise<Order> {
+  const order = await request<Order>(`/orders/${id}`, {
     method: 'PUT',
     body: JSON.stringify(data)
   });
+  return normalizeOrder(order);
 }
 
 /**
@@ -109,16 +124,17 @@ export function updateOrder(id: number | string, data: Partial<CreateOrderReques
  * @param status - New status
  * @param note - Optional note
  */
-export function updateOrderStatus(
+export async function updateOrderStatus(
   id: number | string,
   status: string,
   note: string | null = null
 ): Promise<Order> {
   const body: UpdateStatusRequest = { status: status as UpdateStatusRequest['status'], note };
-  return request<Order>(`/orders/${id}/status`, {
+  const order = await request<Order>(`/orders/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify(body)
   });
+  return normalizeOrder(order);
 }
 
 /**

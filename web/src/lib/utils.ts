@@ -19,12 +19,32 @@ export function getGoogleMapsUrl(lat: number, lng: number): string {
 }
 
 /**
- * Open Google Maps navigation in new tab
- * @param lat - Latitude
- * @param lng - Longitude
+ * Get Google Maps URL for navigation using address
+ * @param address - Address string
  */
-export function openNavigation(lat: number, lng: number): void {
-  const mapsUrl = getGoogleMapsUrl(lat, lng);
+export function getGoogleMapsUrlByAddress(address: string): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
+}
+
+/**
+ * Open Google Maps navigation in new tab (supports both coordinates and address)
+ * @param latOrAddress - Latitude or address string
+ * @param lng - Longitude (optional, if first param is address)
+ */
+export function openNavigation(latOrAddress: number | string, lng?: number): void {
+  let mapsUrl: string;
+
+  if (typeof latOrAddress === 'string') {
+    // Address-based navigation
+    mapsUrl = getGoogleMapsUrlByAddress(latOrAddress);
+  } else if (lng !== undefined) {
+    // Coordinate-based navigation
+    mapsUrl = getGoogleMapsUrl(latOrAddress, lng);
+  } else {
+    console.error('Invalid navigation parameters');
+    return;
+  }
+
   window.open(mapsUrl, '_blank');
 }
 

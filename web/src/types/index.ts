@@ -79,7 +79,7 @@ export interface ApiError {
 export interface AppConfig {
   API_BASE_URL: string;
   API_KEY: string | null;
-  DEFAULT_MAP_CENTER: [number, number];
+  DEFAULT_MAP_CENTER: Coordinate;
   DEFAULT_MAP_ZOOM: number;
   AUTO_REFRESH_INTERVAL: number;
 }
@@ -98,30 +98,30 @@ export type StatusColors = Record<OrderStatus, string>;
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
 // ========================================
-// Leaflet Extended Types
+// Google Maps Types
 // ========================================
 
-import type { Map as LeafletMap, CircleMarker, LatLngExpression } from 'leaflet';
+/** Coordinate object */
+export interface Coordinate {
+  lat: number;
+  lng: number;
+}
 
 /** Map initialization options */
 export interface MapInitOptions {
-  center?: LatLngExpression;
+  center?: Coordinate;
   zoom?: number;
 }
 
 /** Order marker options */
 export interface OrderMarkerOptions {
   radius?: number;
-  weight?: number;
 }
 
 /** Popup options for order */
 export interface OrderPopupOptions {
   showDetailButton?: boolean;
 }
-
-// Re-export Leaflet types for convenience
-export type { LeafletMap, CircleMarker };
 
 // ========================================
 // Constants

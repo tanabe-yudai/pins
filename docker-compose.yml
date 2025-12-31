@@ -49,6 +49,8 @@ services:
       dockerfile: Dockerfile
       target: builder
     container_name: pindeli-web
+    environment:
+      VITE_GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
     ports:
       - "3000:3000"
     depends_on:

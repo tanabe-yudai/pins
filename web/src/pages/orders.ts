@@ -1,9 +1,7 @@
 /**
  * Orders list page (orders.html)
  */
-import 'leaflet/dist/leaflet.css';
-import type { Map as LeafletMap, CircleMarker } from 'leaflet';
-import { initMap, createOrderMarker, createOrderPopup, clearMarkers, fitMapBounds } from '../lib/map';
+import { initMap, createOrderMarker, createOrderInfoWindow, fitMapBounds } from '../lib/googleMap';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
@@ -13,10 +11,10 @@ import { setSanitizedContent } from '../lib/sanitize';
 import type { Order } from '../types';
 
 // State
-let map: LeafletMap;
+let map: google.maps.Map;
 let allOrders: Order[] = [];
 let currentFilter: string = 'all';
-let markers: CircleMarker[] = [];
+let markers: google.maps.Marker[] = [];
 
 /**
  * Load orders from API
@@ -95,40 +93,59 @@ function displayOrders(): void {
  */
 function displayMap(): void {
   // Clear existing markers
-  clearMarkers(markers, map);
+  markers.forEach(marker => marker.setMap(null));
   markers = [];
 
   const filteredOrders = getFilteredOrders();
-  if (filteredOrders.length === 0) return;
 
-  const bounds: [number, number][] = [];
-
+  // Add markers for each order
   filteredOrders.forEach((order) => {
     const marker = createOrderMarker(order, map);
-    marker.bindPopup(createOrderPopup(order, { showDetailButton: true }));
 
-    // Bind click event after popup opens
-    marker.on('popupopen', (e) => {
-      const popup = e.popup.getElement();
-      if (popup) {
-        const btn = popup.querySelector('.popup-detail-btn') as HTMLButtonElement | null;
-        if (btn) {
-          btn.addEventListener('click', () => {
-            const id = btn.getAttribute('data-order-id');
-            if (id) {
-              goToDetail(id);
+    const infoWindow = new google.maps.InfoWindow({
+      content: createOrderInfoWindow(order, { showDetailButton: true }),
+    });
+
+    marker.addListener('click', () => {
+      infoWindow.open(map, marker);
+
+      // Add event listener to detail button in info window
+      setTimeout(() => {
+        const detailBtn = document.querySelector('.popup-detail-btn');
+        if (detailBtn) {
+          detailBtn.addEventListener('click', () => {
+            const orderId = detailBtn.getAttribute('data-order-id');
+            if (orderId) {
+              goToDetail(orderId);
             }
           });
         }
-      }
+      }, 100);
     });
 
     markers.push(marker);
-    bounds.push([order.lat, order.lng]);
   });
 
-  // Fit map to show all markers
-  fitMapBounds(map, bounds);
+  // Fit bounds to show all markers
+  if (markers.length > 0) {
+    const positions = filteredOrders.map(order => ({ lat: order.lat, lng: order.lng }));
+    fitMapBounds(map, positions);
+  }
+}
+
+/**
+ * Handle filter change
+ */
+function handleFilterChange(status: string): void {
+  currentFilter = status;
+  displayOrders();
+  displayMap();
+
+  // Update active filter button
+  document.querySelectorAll('.filter-btn').forEach((btn) => {
+    btn.classList.remove('active');
+  });
+  document.querySelector(`[data-status="${status}"]`)?.classList.add('active');
 }
 
 /**
@@ -139,36 +156,32 @@ function goToDetail(orderId: string): void {
 }
 
 /**
- * Handle filter button click
- */
-function handleFilterClick(e: Event): void {
-  const target = e.target as HTMLElement;
-  if (!target.classList.contains('filter-btn')) return;
-
-  document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
-  target.classList.add('active');
-  currentFilter = target.dataset.status || 'all';
-  displayOrders();
-  displayMap();
-}
-
-/**
  * Initialize page
  */
-function init(): void {
-  // Initialize map
-  map = initMap('map');
+async function init(): Promise<void> {
+  try {
+    // Initialize map
+    map = await initMap('map');
 
-  // Filter buttons
-  document.querySelectorAll('.filter-btn').forEach((btn) => {
-    btn.addEventListener('click', handleFilterClick);
-  });
+    // Set up filter buttons
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const status = btn.getAttribute('data-status');
+        if (status) {
+          handleFilterChange(status);
+        }
+      });
+    });
 
-  // Initial load
-  loadOrders();
+    // Initial load
+    loadOrders();
 
-  // Auto-refresh
-  setInterval(loadOrders, AUTO_REFRESH_INTERVAL);
+    // Auto-refresh
+    setInterval(loadOrders, AUTO_REFRESH_INTERVAL);
+  } catch (error) {
+    console.error('Error initializing page:', error);
+    toast.error('ページの初期化に失敗しました');
+  }
 }
 
 // Initialize when DOM is ready

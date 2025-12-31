@@ -1,8 +1,7 @@
 /**
  * Detail page (detail.html)
  */
-import 'leaflet/dist/leaflet.css';
-import { initMap, createOrderMarker } from '../lib/map';
+import { initMap, createOrderMarker, createOrderInfoWindow } from '../lib/googleMap';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById, openNavigation, formatCurrency, formatDate, formatDuration } from '../lib/utils';
@@ -28,7 +27,7 @@ async function loadOrderDetail(): Promise<void> {
 
   try {
     currentOrder = await api.getOrder(orderId);
-    displayOrderDetail(currentOrder);
+    await displayOrderDetail(currentOrder);
   } catch (error) {
     console.error('Error loading order:', error);
     toast.error('案件の読み込みに失敗しました');
@@ -39,7 +38,7 @@ async function loadOrderDetail(): Promise<void> {
 /**
  * Display order details
  */
-function displayOrderDetail(order: OrderWithHistory): void {
+async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
   const detailHtml = `
     <div class="detail-section">
       <div class="detail-header">
@@ -50,11 +49,6 @@ function displayOrderDetail(order: OrderWithHistory): void {
       <div class="detail-row">
         <div class="detail-label">住所</div>
         <div class="detail-value">${order.address}</div>
-      </div>
-
-      <div class="detail-row">
-        <div class="detail-label">座標</div>
-        <div class="detail-value">${order.lat}, ${order.lng}</div>
       </div>
 
       <div class="detail-row">
@@ -123,11 +117,29 @@ function displayOrderDetail(order: OrderWithHistory): void {
   const navButton = getElementById<HTMLButtonElement>('navButton');
   navButton.addEventListener('click', openNavigationForOrder);
 
-  // Initialize map (centered on order location)
-  const map = initMap('map', { center: [order.lat, order.lng], zoom: 15 });
+  // Initialize map and add marker (only if coordinates are not default 0,0)
+  if (order.lat !== 0 && order.lng !== 0) {
+    try {
+      const map = await initMap('map', { center: { lat: order.lat, lng: order.lng }, zoom: 15 });
+      const marker = createOrderMarker(order, map, { radius: 12 });
 
-  // Add marker for the order
-  createOrderMarker(order, map, { radius: 12 }).bindPopup(order.address).openPopup();
+      const infoWindow = new google.maps.InfoWindow({
+        content: order.address,
+      });
+      infoWindow.open(map, marker);
+    } catch (error) {
+      console.error('Error initializing map:', error);
+      toast.error('地図の初期化に失敗しました');
+    }
+  } else {
+    // Hide map for address-only orders (coordinates are 0,0)
+    const mapElement = getElementById('map');
+    mapElement.style.display = 'none';
+    const mapSection = mapElement.parentElement;
+    if (mapSection) {
+      mapSection.style.display = 'none';
+    }
+  }
 
   // Display history
   const historyHtml = order.history
@@ -161,7 +173,8 @@ function displayOrderDetail(order: OrderWithHistory): void {
  */
 function openNavigationForOrder(): void {
   if (currentOrder) {
-    openNavigation(currentOrder.lat, currentOrder.lng);
+    // Use address for navigation (works for both address-only and coordinate orders)
+    openNavigation(currentOrder.address);
   } else {
     toast.warning('注文情報の読み込み中です。しばらくお待ちください。');
   }

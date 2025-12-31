@@ -90,7 +90,7 @@ function displayOrders(): void {
           `
               : ''
           }
-          <button class="btn-nav" data-action="navigate" data-lat="${order.lat}" data-lng="${order.lng}">
+          <button class="btn-nav" data-action="navigate" data-address="${order.address}">
             🗺️ ナビ起動
           </button>
         </div>
@@ -111,9 +111,10 @@ function displayOrders(): void {
         const action = button.getAttribute('data-action');
 
         if (action === 'navigate') {
-          const lat = parseFloat(button.getAttribute('data-lat') || '0');
-          const lng = parseFloat(button.getAttribute('data-lng') || '0');
-          openNavigation(lat, lng);
+          const address = button.getAttribute('data-address');
+          if (address) {
+            openNavigation(address);
+          }
         } else if (action) {
           updateStatus(orderId, action as OrderStatus);
         }

@@ -4,17 +4,18 @@ pin-deli は、出前先を地図にピン留めして配達状況を可視化�
 
 ## 特徴
 
-- 🗺️ **地図ベースの配達管理**: OpenStreetMapを使用した配達先の可視化
-- 📍 **ジオコーディング対応**: 住所入力から自動で座標を取得
+- 🗺️ **地図ベースの配達管理**: Google Mapsを使用した配達先の可視化
+- 📍 **ジオコーディング対応**: 住所入力から自動で座標を取得（Google Maps Geocoding API）
 - 📱 **スマホ対応**: 配達員がスマートフォンから簡単にステータス更新
 - 🚚 **リアルタイム更新**: 配達状況をリアルタイムで追跡
 - 📊 **ステータス管理**: 待機中 → 配達中 → 配達済 → 下げ膳済の4段階管理
 - 🗺️ **ナビゲーション連携**: Google Mapsとの連携で簡単にナビ起動
+- 📍 **現在地取得**: GPS機能で現在地を地図に表示
 
 ## 技術スタック
 
-- **Frontend**: HTML, CSS, JavaScript, Leaflet.js
-- **Backend**: Node.js, Express
+- **Frontend**: TypeScript, HTML, CSS, Google Maps JavaScript API
+- **Backend**: Node.js, Express, TypeScript
 - **Database**: PostgreSQL
 - **Infrastructure**: Docker, Docker Compose
 
@@ -38,7 +39,23 @@ cd pin-deli
 
 ```bash
 cp .env.example .env
+# .envファイルを編集してGoogle Maps APIキーを設定
+# GOOGLE_MAPS_API_KEY=あなたのAPIキー
 ```
+
+**Google Maps APIキーの取得方法:**
+
+1. [Google Cloud Console](https://console.cloud.google.com/)にアクセス
+2. 新しいプロジェクトを作成（または既存のプロジェクトを選択）
+3. [APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials)に移動
+4. 「CREATE CREDENTIALS」→「API key」をクリック
+5. 以下のAPIを有効化:
+   - Maps JavaScript API
+   - Geocoding API
+   - Places API (オプション)
+6. 作成されたAPIキーを`.env`ファイルの`GOOGLE_MAPS_API_KEY`に設定
+
+**注意:** 本番環境では、APIキーに適切な制限（HTTPリファラー、IPアドレスなど）を設定してください。
 
 1. Dockerコンテナを起動
 
@@ -65,10 +82,12 @@ docker-compose exec api npm run seed
 
 1. ブラウザで `http://localhost:3000` にアクセス
 2. 「地図・登録」ページで配達先情報を入力
-3. 住所を入力して「ジオコーディング」ボタンをクリックすると自動で緯度経度を取得
-4. または地図上をクリックして直接座標を指定
-5. 金額、配達予定時刻、所要時間、備考を入力
-6. 「登録」ボタンをクリック
+3. 以下の3つの方法で住所を設定:
+   - **手入力**: 住所を直接入力
+   - **地図クリック**: 地図上をクリックして自動で住所を取得（逆ジオコーディング）
+   - **現在地取得**: 右上の「📍 現在地」ボタンをクリックして現在地を地図に表示
+4. 金額、配達予定時刻、所要時間、備考を入力
+5. 「登録」ボタンをクリック
 
 ### 配達員側（ステータス更新）
 
@@ -174,9 +193,10 @@ MIT License - 詳細は [LICENSE](LICENSE) ファイルを参照してくださ�
 
 ### 使用しているサービスとライセンス
 
-- **OpenStreetMap**: 地図データは [OpenStreetMap](https://www.openstreetmap.org/) の貢献者によって提供され、[Open Database License (ODbL)](https://www.openstreetmap.org/copyright) の下でライセンスされています。
-- **Nominatim Geocoding API**: [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) は [usage policy](https://operations.osmfoundation.org/policies/nominatim/) に従って使用されています。
-- **Leaflet.js**: BSD 2-Clause License
+- **Google Maps Platform**: 地図表示とジオコーディングに使用。[Google Maps Platform Terms of Service](https://cloud.google.com/maps-platform/terms)に従って使用されています。
+  - Maps JavaScript API
+  - Geocoding API
+  - 月額$200の無料枠が利用可能
 
 ## 作者
 

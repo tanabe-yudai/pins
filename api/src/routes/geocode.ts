@@ -73,7 +73,26 @@ router.post(
         next(error);
       } else if (error instanceof Error) {
         console.error('Geocoding error:', error.message);
-        next(new AppError('ジオコーディングに失敗しました', 500));
+
+        // Check if it's an Axios error
+        if ('response' in error) {
+          const axiosError = error as any;
+          console.error('Nominatim API error:', {
+            status: axiosError.response?.status,
+            statusText: axiosError.response?.statusText,
+            data: axiosError.response?.data
+          });
+
+          if (axiosError.response?.status === 503) {
+            next(new AppError('ジオコーディングサービスが一時的に利用できません。しばらく待ってから再試行してください', 503));
+          } else if (axiosError.response?.status === 429) {
+            next(new AppError('リクエストが多すぎます。1秒以上待ってから再試行してください', 429));
+          } else {
+            next(new AppError('ジオコーディングに失敗しました', 500));
+          }
+        } else {
+          next(new AppError('ジオコーディングに失敗しました', 500));
+        }
       } else {
         next(new AppError('ジオコーディングに失敗しました', 500));
       }

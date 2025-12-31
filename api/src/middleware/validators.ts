@@ -37,25 +37,28 @@ export function validateOrder(
     note?: string;
   };
 
-  // Lat/Lng are always required
-  if (lat === undefined || lat === null) {
-    return next(new AppError('緯度は必須です', 400));
+  // Either address OR lat/lng is required
+  const hasAddress = address && address.trim() !== '';
+  const hasCoordinates = lat !== undefined && lat !== null && lng !== undefined && lng !== null;
+
+  if (!hasAddress && !hasCoordinates) {
+    return next(new AppError('住所または緯度経度が必要です', 400));
   }
 
-  if (lng === undefined || lng === null) {
-    return next(new AppError('経度は必須です', 400));
-  }
-
-  // Address is optional when lat/lng are provided
-  // If address is provided, validate and sanitize it
-  if (address && address.trim() !== '') {
+  // Validate and sanitize address if provided
+  if (hasAddress) {
     if (address.length > MAX_ADDRESS_LENGTH) {
       return next(new AppError(`住所は${MAX_ADDRESS_LENGTH}文字以内で入力してください`, 400));
     }
     req.body.address = sanitizeString(address);
   } else {
-    // Set empty address if not provided (lat/lng is the primary identifier)
     req.body.address = '';
+  }
+
+  // If coordinates are not provided, set default values (0, 0)
+  if (!hasCoordinates) {
+    req.body.lat = 0;
+    req.body.lng = 0;
   }
 
   // Note validation
@@ -67,16 +70,18 @@ export function validateOrder(
     req.body.note = sanitizeString(note);
   }
 
-  // Type validation
-  const latNum = parseFloat(String(lat));
-  const lngNum = parseFloat(String(lng));
+  // Type validation for coordinates (only if provided)
+  if (hasCoordinates) {
+    const latNum = parseFloat(String(lat));
+    const lngNum = parseFloat(String(lng));
 
-  if (isNaN(latNum) || latNum < -90 || latNum > 90) {
-    return next(new AppError('緯度は-90から90の範囲で指定してください', 400));
-  }
+    if (isNaN(latNum) || latNum < -90 || latNum > 90) {
+      return next(new AppError('緯度は-90から90の範囲で指定してください', 400));
+    }
 
-  if (isNaN(lngNum) || lngNum < -180 || lngNum > 180) {
-    return next(new AppError('経度は-180から180の範囲で指定してください', 400));
+    if (isNaN(lngNum) || lngNum < -180 || lngNum > 180) {
+      return next(new AppError('経度は-180から180の範囲で指定してください', 400));
+    }
   }
 
   // Optional fields validation
