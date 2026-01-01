@@ -81,6 +81,7 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY}
+        VITE_API_KEY: ${VITE_API_KEY:-}
         VITE_SITE_TITLE: ${VITE_SITE_TITLE:-Pin-Deli}
         VITE_SITE_TITLE_ICON: ${VITE_SITE_TITLE_ICON:-📍}
     container_name: pindeli-web
