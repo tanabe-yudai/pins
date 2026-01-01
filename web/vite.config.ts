@@ -1,7 +1,14 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
+import eslint from 'vite-plugin-eslint';
 
 export default defineConfig({
+  plugins: [
+    eslint({
+      include: ['src/**/*.ts'],
+      exclude: ['node_modules', 'dist'],
+    }),
+  ],
   root: '.',
   build: {
     outDir: 'dist',
