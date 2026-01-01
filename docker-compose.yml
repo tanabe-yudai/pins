@@ -29,25 +29,45 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_NAME: ${DB_NAME:-pindeli}
       PORT: 3001
+      API_KEY: ${API_KEY:-}
     ports:
       - "3001:3001"
     depends_on:
       db:
         condition: service_healthy
     volumes:
-      - ./api:/app
-      - /app/node_modules
+      - ./api/src:/app/src
+      - ./api/package.json:/app/package.json
+      - ./api/tsconfig.json:/app/tsconfig.json
+      - api_node_modules:/app/node_modules
+      - /app/dist
+    command: sh -c "npm install && npm run dev:watch"
 
   web:
-    build: ./web
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: builder
     container_name: pindeli-web
+    env_file:
+      - .env
     ports:
       - "3000:3000"
     depends_on:
       - api
     volumes:
-      - ./web:/app
-      - /app/node_modules
+      - ./web/src:/app/src
+      - ./web/index.html:/app/index.html
+      - ./web/orders.html:/app/orders.html
+      - ./web/delivery.html:/app/delivery.html
+      - ./web/detail.html:/app/detail.html
+      - ./web/style.css:/app/style.css
+      - ./web/vite.config.ts:/app/vite.config.ts
+      - ./web/package.json:/app/package.json
+      - web_node_modules:/app/node_modules
+    command: sh -c "npm install && npm run dev"
 
 volumes:
   postgres_data:
+  api_node_modules:
+  web_node_modules:

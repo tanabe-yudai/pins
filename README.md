@@ -4,17 +4,18 @@ pin-deli は、出前先を地図にピン留めして配達状況を可視化�
 
 ## 特徴
 
-- 🗺️ **地図ベースの配達管理**: OpenStreetMapを使用した配達先の可視化
-- 📍 **ジオコーディング対応**: 住所入力から自動で座標を取得
+- 🗺️ **地図ベースの配達管理**: Google Mapsを使用した配達先の可視化
+- 📍 **ジオコーディング対応**: 住所入力から自動で座標を取得（Google Maps Geocoding API）
 - 📱 **スマホ対応**: 配達員がスマートフォンから簡単にステータス更新
 - 🚚 **リアルタイム更新**: 配達状況をリアルタイムで追跡
 - 📊 **ステータス管理**: 待機中 → 配達中 → 配達済 → 下げ膳済の4段階管理
 - 🗺️ **ナビゲーション連携**: Google Mapsとの連携で簡単にナビ起動
+- 📍 **現在地取得**: GPS機能で現在地を地図に表示
 
 ## 技術スタック
 
-- **Frontend**: HTML, CSS, JavaScript, Leaflet.js
-- **Backend**: Node.js, Express
+- **Frontend**: TypeScript, HTML, CSS, Google Maps JavaScript API
+- **Backend**: Node.js, Express, TypeScript
 - **Database**: PostgreSQL
 - **Infrastructure**: Docker, Docker Compose
 
@@ -34,30 +35,59 @@ git clone https://github.com/tanabe-yudai/pin-deli.git
 cd pin-deli
 ```
 
-2. 環境変数を設定
+1. 環境変数を設定
 
 ```bash
 cp .env.example .env
+# .envファイルを編集してGoogle Maps APIキーを設定
+# GOOGLE_MAPS_API_KEY=あなたのAPIキー
 ```
 
-3. Dockerコンテナを起動
+**環境変数の種類:**
+
+- `GOOGLE_MAPS_API_KEY`: Google Maps APIキー（必須）
+- `VITE_SITE_TITLE`: サイトタイトル（デフォルト: Pin-Deli）
+- `VITE_SITE_TITLE_ICON`: サイトタイトルアイコン（デフォルト: 📍）
+- その他UI関連の環境変数（ナビゲーション、フォームラベル等）
+
+`.env`ファイルで全てのUIテキストをカスタマイズ可能です。変更後は以下のコマンドで反映されます：
+
+```bash
+docker compose up -d --force-recreate web
+```
+
+**Google Maps APIキーの取得方法:**
+
+1. [Google Cloud Console](https://console.cloud.google.com/)にアクセス
+2. 新しいプロジェクトを作成（または既存のプロジェクトを選択）
+3. [APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials)に移動
+4. 「CREATE CREDENTIALS」→「API key」をクリック
+5. 以下のAPIを有効化:
+   - Maps JavaScript API
+   - Geocoding API
+   - Places API (オプション)
+6. 作成されたAPIキーを`.env`ファイルの`GOOGLE_MAPS_API_KEY`に設定
+
+**注意:** 本番環境では、APIキーに適切な制限（HTTPリファラー、IPアドレスなど）を設定してください。
+
+1. Dockerコンテナを起動
 
 ```bash
 docker-compose up -d
 ```
 
-4. データベースの初期化が完了するまで待機（約10秒）
+1. データベースの初期化が完了するまで待機（約10秒）
 
-5. サンプルデータを投入（オプション）
+2. サンプルデータを投入（オプション）
 
 ```bash
 docker-compose exec api npm run seed
 ```
 
-6. アプリケーションにアクセス
+1. アプリケーションにアクセス
 
-- Web UI: http://localhost:3000
-- API: http://localhost:3001
+- Web UI: <http://localhost:3000>
+- API: <http://localhost:3001>
 
 ## 使い方
 
@@ -65,10 +95,12 @@ docker-compose exec api npm run seed
 
 1. ブラウザで `http://localhost:3000` にアクセス
 2. 「地図・登録」ページで配達先情報を入力
-3. 住所を入力して「ジオコーディング」ボタンをクリックすると自動で緯度経度を取得
-4. または地図上をクリックして直接座標を指定
-5. 金額、配達予定時刻、所要時間、備考を入力
-6. 「登録」ボタンをクリック
+3. 以下の3つの方法で住所を設定:
+   - **手入力**: 住所を直接入力
+   - **地図クリック**: 地図上をクリックして自動で住所を取得（逆ジオコーディング）
+   - **現在地取得**: 右上の「📍 現在地」ボタンをクリックして現在地を地図に表示
+4. 金額、配達予定時刻、所要時間、備考を入力
+5. 「登録」ボタンをクリック
 
 ### 配達員側（ステータス更新）
 
@@ -96,7 +128,7 @@ docker-compose exec api npm run seed
 ### orders テーブル
 
 | カラム名 | 型 | 説明 |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | id | SERIAL | 主キー |
 | address | TEXT | 配達先住所 |
 | lat | DECIMAL(10,8) | 緯度 |
@@ -112,7 +144,7 @@ docker-compose exec api npm run seed
 ### status_history テーブル
 
 | カラム名 | 型 | 説明 |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | id | SERIAL | 主キー |
 | order_id | INTEGER | 注文ID（外部キー） |
 | status | VARCHAR(50) | ステータス |
@@ -137,6 +169,32 @@ docker-compose exec api npm run seed
 ### Health Check
 
 - `GET /api/health` - ヘルスチェック
+
+## 本番環境へのデプロイ
+
+本番環境では `docker-compose.prod.yml` を使用します。
+
+```bash
+# 1. VMインスタンスを作成（Ubuntu 22.04推奨）
+# 2. Docker & Docker Composeをインストール
+# 3. リポジトリをクローン
+git clone https://github.com/tanabe-yudai/pin-deli.git
+cd pin-deli
+
+# 4. 環境変数を設定
+cp .env.example .env
+# .envファイルを編集（VITE_GOOGLE_MAPS_API_KEY等）
+
+# 5. アプリケーションを起動
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+### 対応デプロイ先
+
+- **GCP Compute Engine**: VMインスタンス（月額 $7-20）
+- **AWS EC2**: VMインスタンス
+- **DigitalOcean Droplets**: シンプルなVMサービス
+- **Render**: docker-compose 対応、無料プランあり
 
 ## 開発
 
@@ -174,9 +232,10 @@ MIT License - 詳細は [LICENSE](LICENSE) ファイルを参照してくださ�
 
 ### 使用しているサービスとライセンス
 
-- **OpenStreetMap**: 地図データは [OpenStreetMap](https://www.openstreetmap.org/) の貢献者によって提供され、[Open Database License (ODbL)](https://www.openstreetmap.org/copyright) の下でライセンスされています。
-- **Nominatim Geocoding API**: [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) は [usage policy](https://operations.osmfoundation.org/policies/nominatim/) に従って使用されています。
-- **Leaflet.js**: BSD 2-Clause License
+- **Google Maps Platform**: 地図表示とジオコーディングに使用。[Google Maps Platform Terms of Service](https://cloud.google.com/maps-platform/terms)に従って使用されています。
+  - Maps JavaScript API
+  - Geocoding API
+  - 月額$200の無料枠が利用可能
 
 ## 作者
 
