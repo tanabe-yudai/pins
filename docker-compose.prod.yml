@@ -64,7 +64,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
       PORT: 3001
-      API_KEY: ${API_KEY}
       VIRTUAL_HOST: ${DOMAIN}
       VIRTUAL_PATH: /api/
       VIRTUAL_PORT: 3001
@@ -81,7 +80,6 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY}
-        VITE_API_KEY: ${VITE_API_KEY:-}
         VITE_SITE_TITLE: ${VITE_SITE_TITLE:-Pin-Deli}
         VITE_SITE_TITLE_ICON: ${VITE_SITE_TITLE_ICON:-📍}
     container_name: pindeli-web

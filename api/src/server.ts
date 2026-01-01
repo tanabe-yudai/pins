@@ -6,7 +6,6 @@ import hpp from 'hpp';
 import rateLimit from 'express-rate-limit';
 
 import routes from './routes';
-import authMiddleware from './middleware/auth';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler';
 
 const app: Application = express();
@@ -36,9 +35,6 @@ const limiter = rateLimit({
 
 // Apply rate limiting to all API routes
 app.use('/api/', limiter);
-
-// Apply authentication to all API routes
-app.use('/api', authMiddleware);
 
 // Mount API routes
 app.use('/api', routes);
