@@ -27,7 +27,8 @@ export default defineConfig({
     allowedHosts: [
       'deli.suzukiya-t.com',
       'localhost',
-      '.suzukiya-t.com', // サブドメイン全て許可
+      '127.0.0.1',
+      // Add specific subdomains here as needed instead of wildcard
     ],
     proxy: {
       '/api': {
