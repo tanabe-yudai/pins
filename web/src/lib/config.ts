@@ -26,7 +26,7 @@ export const STATUS_LABELS: StatusLabels = {
   pending: '待機中',
   delivering: '配達中',
   delivered: '配達済',
-  completed: '下げ膳済'
+  completed: '下げ膳済',
 };
 
 /** Status colors for UI */
@@ -34,7 +34,7 @@ export const STATUS_COLORS: StatusColors = {
   pending: '#f39c12',
   delivering: '#3498db',
   delivered: '#2ecc71',
-  completed: '#95a5a6'
+  completed: '#95a5a6',
 };
 
 /** Application text labels (from environment variables with fallbacks) */
@@ -65,8 +65,10 @@ export const APP_LABELS = {
   formCustomerName: import.meta.env.VITE_FORM_CUSTOMER_NAME || 'お客様名',
   formCustomerNamePlaceholder: import.meta.env.VITE_FORM_CUSTOMER_NAME_PLACEHOLDER || '例: 田中様',
   formAddress: import.meta.env.VITE_FORM_ADDRESS || '住所',
-  formAddressPlaceholder: import.meta.env.VITE_FORM_ADDRESS_PLACEHOLDER || '例: 東京都渋谷区神南1-1-1',
-  formAddressHelper: import.meta.env.VITE_FORM_ADDRESS_HELPER || '地図をクリックすると住所に自動入力されます',
+  formAddressPlaceholder:
+    import.meta.env.VITE_FORM_ADDRESS_PLACEHOLDER || '例: 東京都渋谷区神南1-1-1',
+  formAddressHelper:
+    import.meta.env.VITE_FORM_ADDRESS_HELPER || '地図をクリックすると住所に自動入力されます',
   formAmount: import.meta.env.VITE_FORM_AMOUNT || '金額 (円)',
   formAmountPlaceholder: import.meta.env.VITE_FORM_AMOUNT_PLACEHOLDER || '1500',
   formEta: import.meta.env.VITE_FORM_ETA || '配達予定時刻',
@@ -100,7 +102,7 @@ export const APP_LABELS = {
   emptyFiltered: import.meta.env.VITE_EMPTY_FILTERED || '該当する案件がありません',
 
   // Theme
-  themeToggleLabel: import.meta.env.VITE_THEME_TOGGLE_LABEL || 'テーマ切り替え'
+  themeToggleLabel: import.meta.env.VITE_THEME_TOGGLE_LABEL || 'テーマ切り替え',
 } as const;
 
 /**

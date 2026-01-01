@@ -150,10 +150,7 @@ export async function withButtonLoading<T>(
  * @param asyncFn - Async function to execute
  * @param message - Optional loading message
  */
-export async function withOverlay<T>(
-  asyncFn: () => Promise<T>,
-  message?: string
-): Promise<T> {
+export async function withOverlay<T>(asyncFn: () => Promise<T>, message?: string): Promise<T> {
   const overlay = showOverlay(message);
 
   try {

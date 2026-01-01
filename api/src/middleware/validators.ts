@@ -22,11 +22,7 @@ function sanitizeString(input: string): string {
  * Validate order creation/update data
  * Checks required fields and validates data types/ranges
  */
-export function validateOrder(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void {
+export function validateOrder(req: Request, _res: Response, next: NextFunction): void {
   const { address, lat, lng, amount, eta, duration, note } = req.body as {
     address?: string;
     lat?: number | string;
@@ -113,11 +109,7 @@ export function validateOrder(
  * Validate status update request
  * Ensures status is one of the valid values
  */
-export function validateStatus(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void {
+export function validateStatus(req: Request, _res: Response, next: NextFunction): void {
   const { status } = req.body as { status?: string };
 
   if (!status) {
@@ -126,10 +118,7 @@ export function validateStatus(
 
   if (!isValidStatus(status)) {
     return next(
-      new AppError(
-        `ステータスは ${VALID_STATUSES.join(', ')} のいずれかを指定してください`,
-        400
-      )
+      new AppError(`ステータスは ${VALID_STATUSES.join(', ')} のいずれかを指定してください`, 400)
     );
   }
 
@@ -140,11 +129,7 @@ export function validateStatus(
  * Validate ID parameter
  * Ensures ID is a valid integer
  */
-export function validateId(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void {
+export function validateId(req: Request, _res: Response, next: NextFunction): void {
   const { id } = req.params;
 
   if (!id || isNaN(parseInt(id, 10))) {
@@ -158,11 +143,7 @@ export function validateId(
  * Validate geocode request
  * Ensures address is provided and within limits
  */
-export function validateGeocode(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void {
+export function validateGeocode(req: Request, _res: Response, next: NextFunction): void {
   const { address } = req.body as { address?: string };
 
   if (!address || address.trim() === '') {

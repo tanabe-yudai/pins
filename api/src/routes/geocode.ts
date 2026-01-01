@@ -35,11 +35,7 @@ router.post(
   '/',
   geocodeLimiter,
   validateGeocode,
-  async (
-    req: Request<object, object, GeocodeRequest>,
-    res: Response,
-    next: NextFunction
-  ) => {
+  async (req: Request<object, object, GeocodeRequest>, res: Response, next: NextFunction) => {
     try {
       const { address } = req.body;
 
@@ -49,11 +45,11 @@ router.post(
           params: {
             q: address,
             format: 'json',
-            limit: 1
+            limit: 1,
           },
           headers: {
-            'User-Agent': 'PinDeli/1.0 (Delivery Tracking Application)'
-          }
+            'User-Agent': 'PinDeli/1.0 (Delivery Tracking Application)',
+          },
         }
       );
 
@@ -62,7 +58,7 @@ router.post(
         const geocodeResult: GeocodeResult = {
           lat: parseFloat(result.lat),
           lng: parseFloat(result.lon),
-          displayName: result.display_name
+          displayName: result.display_name,
         };
         res.json(geocodeResult);
       } else {
@@ -75,17 +71,21 @@ router.post(
         console.error('Geocoding error:', error.message);
 
         // Check if it's an Axios error
-        if ('response' in error) {
-          const axiosError = error as any;
+        if (axios.isAxiosError(error)) {
           console.error('Nominatim API error:', {
-            status: axiosError.response?.status,
-            statusText: axiosError.response?.statusText,
-            data: axiosError.response?.data
+            status: error.response?.status,
+            statusText: error.response?.statusText,
+            data: error.response?.data,
           });
 
-          if (axiosError.response?.status === 503) {
-            next(new AppError('ジオコーディングサービスが一時的に利用できません。しばらく待ってから再試行してください', 503));
-          } else if (axiosError.response?.status === 429) {
+          if (error.response?.status === 503) {
+            next(
+              new AppError(
+                'ジオコーディングサービスが一時的に利用できません。しばらく待ってから再試行してください',
+                503
+              )
+            );
+          } else if (error.response?.status === 429) {
             next(new AppError('リクエストが多すぎます。1秒以上待ってから再試行してください', 429));
           } else {
             next(new AppError('ジオコーディングに失敗しました', 500));

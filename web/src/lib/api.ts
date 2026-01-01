@@ -8,7 +8,7 @@ import type {
   CreateOrderRequest,
   UpdateStatusRequest,
   GeocodeResult,
-  ApiError
+  ApiError,
 } from '../types';
 
 /**
@@ -33,7 +33,7 @@ export class ApiClientError extends Error {
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
-    ...options.headers
+    ...options.headers,
   };
 
   if (API_KEY) {
@@ -43,7 +43,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
-      headers
+      headers,
     });
 
     if (!response.ok) {
@@ -72,7 +72,7 @@ function normalizeOrder<T extends Order>(order: T): T {
   return {
     ...order,
     lat: typeof order.lat === 'string' ? parseFloat(order.lat) : order.lat,
-    lng: typeof order.lng === 'string' ? parseFloat(order.lng) : order.lng
+    lng: typeof order.lng === 'string' ? parseFloat(order.lng) : order.lng,
   };
 }
 
@@ -100,7 +100,7 @@ export async function getOrder(id: number | string): Promise<OrderWithHistory> {
 export async function createOrder(data: CreateOrderRequest): Promise<Order> {
   const order = await request<Order>('/orders', {
     method: 'POST',
-    body: JSON.stringify(data)
+    body: JSON.stringify(data),
   });
   return normalizeOrder(order);
 }
@@ -110,10 +110,13 @@ export async function createOrder(data: CreateOrderRequest): Promise<Order> {
  * @param id - Order ID
  * @param data - Update data
  */
-export async function updateOrder(id: number | string, data: Partial<CreateOrderRequest>): Promise<Order> {
+export async function updateOrder(
+  id: number | string,
+  data: Partial<CreateOrderRequest>
+): Promise<Order> {
   const order = await request<Order>(`/orders/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(data)
+    body: JSON.stringify(data),
   });
   return normalizeOrder(order);
 }
@@ -134,11 +137,11 @@ export async function updateOrderStatus(
   const body: UpdateStatusRequest = {
     status: status as UpdateStatusRequest['status'],
     note,
-    received_amount
+    received_amount,
   };
   const order = await request<Order>(`/orders/${id}/status`, {
     method: 'PATCH',
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   });
   return normalizeOrder(order);
 }
@@ -149,7 +152,7 @@ export async function updateOrderStatus(
  */
 export function deleteOrder(id: number | string): Promise<{ message: string; id: number }> {
   return request<{ message: string; id: number }>(`/orders/${id}`, {
-    method: 'DELETE'
+    method: 'DELETE',
   });
 }
 
@@ -164,7 +167,7 @@ export function deleteOrder(id: number | string): Promise<{ message: string; id:
 export function geocode(address: string): Promise<GeocodeResult> {
   return request<GeocodeResult>('/geocode', {
     method: 'POST',
-    body: JSON.stringify({ address })
+    body: JSON.stringify({ address }),
   });
 }
 

@@ -34,7 +34,7 @@ const STATUS_PRIORITY: Record<OrderStatus, number> = {
   pending: 1,
   delivering: 2,
   delivered: 3,
-  completed: 4
+  completed: 4,
 };
 
 /**
@@ -43,7 +43,7 @@ const STATUS_PRIORITY: Record<OrderStatus, number> = {
 function displayOrders(): void {
   const activeOrders = orders
     .filter(
-      (order) =>
+      order =>
         order.status === 'pending' || order.status === 'delivering' || order.status === 'delivered'
     )
     .sort((a, b) => {
@@ -71,7 +71,7 @@ function displayOrders(): void {
 
   const html = activeOrders
     .map(
-      (order) => `
+      order => `
       <div class="delivery-card" data-order-id="${order.id}">
         <div class="order-header">
           <span class="order-id">#${order.id}</span>
@@ -149,11 +149,11 @@ function displayOrders(): void {
   setSanitizedContent(deliveryList, html);
 
   // Add event listeners to delivery action buttons
-  document.querySelectorAll('.delivery-card').forEach((card) => {
+  document.querySelectorAll('.delivery-card').forEach(card => {
     const orderId = card.getAttribute('data-order-id');
     if (!orderId) return;
 
-    card.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((button) => {
+    card.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach(button => {
       button.addEventListener('click', () => {
         const action = button.getAttribute('data-action');
 
@@ -170,7 +170,7 @@ function displayOrders(): void {
   });
 
   // Add event listeners to received amount inputs for real-time change calculation
-  document.querySelectorAll<HTMLInputElement>('.received-amount-input').forEach((input) => {
+  document.querySelectorAll<HTMLInputElement>('.received-amount-input').forEach(input => {
     input.addEventListener('input', handleReceivedAmountInput);
   });
 }
@@ -219,9 +219,7 @@ async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<vo
     const receivedAmountInput = document.querySelector<HTMLInputElement>(
       `.received-amount-input[data-order-id="${orderId}"]`
     );
-    const receivedAmount = receivedAmountInput
-      ? parseInt(receivedAmountInput.value) || null
-      : null;
+    const receivedAmount = receivedAmountInput ? parseInt(receivedAmountInput.value) || null : null;
 
     await api.updateOrderStatus(orderId, newStatus, undefined, receivedAmount);
     toast.success('ステータスを更新しました');

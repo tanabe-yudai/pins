@@ -20,11 +20,7 @@ export class AppError extends Error {
  * 404 Not Found handler
  * Creates an AppError for unmatched routes
  */
-export function notFoundHandler(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void {
+export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
   const error = new AppError(`Not Found: ${req.originalUrl}`, 404);
   next(error);
 }
@@ -47,7 +43,7 @@ export function errorHandler(
     console.error('Error:', {
       message: err.message,
       stack: err.stack,
-      statusCode
+      statusCode,
     });
   } else if (!err.isOperational) {
     // Log unexpected errors in production
@@ -56,6 +52,6 @@ export function errorHandler(
 
   res.status(statusCode).json({
     error: message,
-    ...(process.env.NODE_ENV !== 'production' && { stack: err.stack })
+    ...(process.env.NODE_ENV !== 'production' && { stack: err.stack }),
   });
 }

@@ -13,7 +13,7 @@ router.get('/health', (_req: Request, res: Response) => {
   const response: HealthResponse = {
     status: 'ok',
     timestamp: new Date().toISOString(),
-    database: 'connected'
+    database: 'connected',
   };
   res.json(response);
 });

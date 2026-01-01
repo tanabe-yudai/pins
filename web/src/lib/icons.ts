@@ -1,7 +1,8 @@
 /**
  * Icon Utilities
- * SVG icon generation using Lucide Icons
+ * SVG icon generation using Lucide Icons (npm package)
  */
+import { createIcons, icons } from 'lucide';
 
 /**
  * Icon name mapping
@@ -74,39 +75,20 @@ export function createIcon(name: IconName | string, className: string = ''): SVG
     container.className = 'icon';
   }
 
-  // Lucide will replace this element with the actual SVG
-  // This needs to be called after the element is in the DOM
-  // or we can manually create the icon if lucide is available
-  if (typeof (window as any).lucide !== 'undefined') {
-    (window as any).lucide.createIcons({
-      icons: {
-        [iconName]: (window as any).lucide[toCamelCase(iconName)]
-      },
-      attrs: {
-        class: className || 'icon',
-      }
-    });
-  }
-
+  // Lucide will replace this element with the actual SVG when initIcons() is called
   return container as unknown as SVGElement;
 }
 
 /**
  * Initialize Lucide icons in a container
  * Call this after adding icons to the DOM
- * @param container - Container element (defaults to document.body)
+ * @param _container - Container element (defaults to document.body)
  */
-export function initIcons(container: HTMLElement = document.body): void {
-  if (typeof (window as any).lucide !== 'undefined') {
-    (window as any).lucide.createIcons({ nameAttr: 'data-lucide' });
-  }
-}
-
-/**
- * Convert kebab-case to camelCase for Lucide API
- */
-function toCamelCase(str: string): string {
-  return str.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+export function initIcons(_container: HTMLElement = document.body): void {
+  createIcons({
+    icons,
+    nameAttr: 'data-lucide',
+  });
 }
 
 /**

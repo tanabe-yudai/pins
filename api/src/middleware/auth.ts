@@ -5,11 +5,7 @@ import { AppError } from './errorHandler';
  * API Key authentication middleware
  * Validates X-API-Key header against configured API_KEY environment variable
  */
-function authMiddleware(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void {
+function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
   // Skip authentication for health check
   if (req.path === '/health') {
     return next();

@@ -148,7 +148,7 @@ export const VALID_STATUSES: readonly OrderStatus[] = [
   'pending',
   'delivering',
   'delivered',
-  'completed'
+  'completed',
 ] as const;
 
 /** Check if a string is a valid OrderStatus */

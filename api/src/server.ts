@@ -13,10 +13,12 @@ const app: Application = express();
 const port = parseInt(process.env.PORT || '3001', 10);
 
 // Security middleware
-app.use(helmet({
-  contentSecurityPolicy: false, // CSP is handled by nginx for frontend
-  crossOriginEmbedderPolicy: false, // Allow embedding maps
-}));
+app.use(
+  helmet({
+    contentSecurityPolicy: false, // CSP is handled by nginx for frontend
+    crossOriginEmbedderPolicy: false, // Allow embedding maps
+  })
+);
 app.use(hpp()); // Prevent HTTP Parameter Pollution
 
 // Middleware

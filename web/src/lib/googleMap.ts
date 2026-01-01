@@ -1,7 +1,13 @@
 /**
  * Google Maps utility functions
  */
-import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, STATUS_COLORS, STATUS_LABELS, GOOGLE_MAPS_API_KEY } from './config';
+import {
+  DEFAULT_MAP_CENTER,
+  DEFAULT_MAP_ZOOM,
+  STATUS_COLORS,
+  STATUS_LABELS,
+  GOOGLE_MAPS_API_KEY,
+} from './config';
 import { formatCurrency } from './utils';
 import type { Order, MapInitOptions, OrderMarkerOptions, OrderPopupOptions } from '../types';
 
@@ -22,7 +28,9 @@ export async function loadGoogleMapsAPI(): Promise<void> {
 
   if (!GOOGLE_MAPS_API_KEY) {
     console.error('Google Maps API key is not configured');
-    throw new Error('Google Maps API key is required. Please set GOOGLE_MAPS_API_KEY in .env file.');
+    throw new Error(
+      'Google Maps API key is required. Please set GOOGLE_MAPS_API_KEY in .env file.'
+    );
   }
 
   googleMapsLoadPromise = new Promise((resolve, reject) => {
@@ -51,7 +59,10 @@ export async function loadGoogleMapsAPI(): Promise<void> {
  * @param elementId - DOM element ID for the map
  * @param options - Map options
  */
-export async function initMap(elementId: string, options: MapInitOptions = {}): Promise<google.maps.Map> {
+export async function initMap(
+  elementId: string,
+  options: MapInitOptions = {}
+): Promise<google.maps.Map> {
   await loadGoogleMapsAPI();
 
   const center = options.center || DEFAULT_MAP_CENTER;
@@ -147,19 +158,16 @@ export function createOrderInfoWindow(order: Order, options: OrderPopupOptions =
 export async function reverseGeocode(lat: number, lng: number): Promise<string> {
   await loadGoogleMapsAPI();
 
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const geocoder = new google.maps.Geocoder();
-    geocoder.geocode(
-      { location: { lat, lng } },
-      (results, status) => {
-        if (status === 'OK' && results && results[0]) {
-          resolve(results[0].formatted_address);
-        } else {
-          console.error('Reverse geocoding failed:', status);
-          resolve(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
-        }
+    geocoder.geocode({ location: { lat, lng } }, (results, status) => {
+      if (status === 'OK' && results && results[0]) {
+        resolve(results[0].formatted_address);
+      } else {
+        console.error('Reverse geocoding failed:', status);
+        resolve(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
       }
-    );
+    });
   });
 }
 
@@ -174,13 +182,13 @@ export async function getCurrentPosition(): Promise<{ lat: number; lng: number }
     }
 
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      position => {
         resolve({
           lat: position.coords.latitude,
           lng: position.coords.longitude,
         });
       },
-      (error) => {
+      error => {
         reject(error);
       },
       {
@@ -204,7 +212,7 @@ export function fitMapBounds(
   if (positions.length === 0) return;
 
   const bounds = new google.maps.LatLngBounds();
-  positions.forEach((pos) => {
+  positions.forEach(pos => {
     bounds.extend(new google.maps.LatLng(pos.lat, pos.lng));
   });
 

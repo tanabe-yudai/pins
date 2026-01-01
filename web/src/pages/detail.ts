@@ -1,7 +1,7 @@
 /**
  * Detail page (detail.html)
  */
-import { initMap, createOrderMarker, createOrderInfoWindow } from '../lib/googleMap';
+import { initMap, createOrderMarker } from '../lib/googleMap';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById, openNavigation, formatCurrency, formatDate } from '../lib/utils';
@@ -153,10 +153,10 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
 
   // Display history
   const historyHtml = order.history
-    .map(
-      (item) => {
-        const change = item.received_amount && order.amount ? item.received_amount - order.amount : null;
-        return `
+    .map(item => {
+      const change =
+        item.received_amount && order.amount ? item.received_amount - order.amount : null;
+      return `
       <div class="history-item">
         <div class="history-status">
           <span class="status-badge ${item.status}">${STATUS_LABELS[item.status]}</span>
@@ -179,8 +179,7 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
         <div class="history-time">${formatDate(item.changed_at)}</div>
       </div>
     `;
-      }
-    )
+    })
     .join('');
 
   const historyList = getElementById('historyList');

@@ -1,7 +1,13 @@
 /**
  * Registration page (index.html)
  */
-import { initMap, createOrderMarker, createOrderInfoWindow, reverseGeocode, getCurrentPosition } from '../lib/googleMap';
+import {
+  initMap,
+  createOrderMarker,
+  createOrderInfoWindow,
+  reverseGeocode,
+  getCurrentPosition,
+} from '../lib/googleMap';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
@@ -166,7 +172,7 @@ async function handleFormSubmit(e: Event): Promise<void> {
     lng: selectedCoordinates?.lng ?? 0,
     amount: parseInt(getElementById<HTMLInputElement>('amount').value) || null,
     eta: getElementById<HTMLInputElement>('eta').value || null,
-    note: getElementById<HTMLTextAreaElement>('note').value || null
+    note: getElementById<HTMLTextAreaElement>('note').value || null,
   };
 
   try {

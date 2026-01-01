@@ -40,16 +40,15 @@ const STATUS_PRIORITY: Record<OrderStatus, number> = {
   pending: 1,
   delivering: 2,
   delivered: 3,
-  completed: 4
+  completed: 4,
 };
 
 /**
  * Filter orders by current filter
  */
 function getFilteredOrders(): Order[] {
-  const filtered = currentFilter === 'all'
-    ? allOrders
-    : allOrders.filter((order) => order.status === currentFilter);
+  const filtered =
+    currentFilter === 'all' ? allOrders : allOrders.filter(order => order.status === currentFilter);
 
   // Sort by status priority, then by ETA
   return filtered.sort((a, b) => {
@@ -83,7 +82,7 @@ function displayOrders(): void {
 
   const html = filteredOrders
     .map(
-      (order) => `
+      order => `
       <div class="order-card status-${order.status}" data-order-id="${order.id}">
         <div class="order-header">
           <span class="order-id">#${order.id}</span>
@@ -107,8 +106,8 @@ function displayOrders(): void {
   setSanitizedContent(ordersList, html);
 
   // Add event listeners to order cards
-  document.querySelectorAll('.order-card').forEach((card) => {
-    card.addEventListener('click', (e) => {
+  document.querySelectorAll('.order-card').forEach(card => {
+    card.addEventListener('click', e => {
       // Don't navigate if clicking delete button
       if ((e.target as HTMLElement).closest('.btn-delete')) {
         return;
@@ -121,8 +120,8 @@ function displayOrders(): void {
   });
 
   // Add event listeners to delete buttons
-  document.querySelectorAll<HTMLButtonElement>('.btn-delete').forEach((button) => {
-    button.addEventListener('click', async (e) => {
+  document.querySelectorAll<HTMLButtonElement>('.btn-delete').forEach(button => {
+    button.addEventListener('click', async e => {
       e.stopPropagation();
       const orderId = button.getAttribute('data-delete');
       if (orderId) {
@@ -143,7 +142,7 @@ function displayMap(): void {
   const filteredOrders = getFilteredOrders();
 
   // Add markers for each order
-  filteredOrders.forEach((order) => {
+  filteredOrders.forEach(order => {
     const marker = createOrderMarker(order, map);
 
     const infoWindow = new google.maps.InfoWindow({
@@ -186,7 +185,7 @@ function handleFilterChange(status: string): void {
   displayMap();
 
   // Update active filter button
-  document.querySelectorAll('.filter-btn').forEach((btn) => {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
     btn.classList.remove('active');
   });
   document.querySelector(`[data-status="${status}"]`)?.classList.add('active');
@@ -236,7 +235,7 @@ async function init(): Promise<void> {
     map = await initMap('map');
 
     // Set up filter buttons
-    document.querySelectorAll('.filter-btn').forEach((btn) => {
+    document.querySelectorAll('.filter-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const status = btn.getAttribute('data-status');
         if (status) {

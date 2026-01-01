@@ -30,7 +30,7 @@ async function seed(): Promise<void> {
         eta: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         duration: 15,
         status: 'pending',
-        note: 'マンション1階'
+        note: 'マンション1階',
       },
       {
         address: '東京都新宿区西新宿2-8-1',
@@ -40,7 +40,7 @@ async function seed(): Promise<void> {
         eta: new Date(Date.now() + 45 * 60 * 1000).toISOString(),
         duration: 20,
         status: 'delivering',
-        note: 'オフィスビル5階受付'
+        note: 'オフィスビル5階受付',
       },
       {
         address: '東京都港区六本木6-10-1',
@@ -50,8 +50,8 @@ async function seed(): Promise<void> {
         eta: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
         duration: 12,
         status: 'delivered',
-        note: ''
-      }
+        note: '',
+      },
     ];
 
     for (const order of orders) {
@@ -59,7 +59,16 @@ async function seed(): Promise<void> {
         `INSERT INTO orders (address, lat, lng, amount, eta, duration, status, note)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING *`,
-        [order.address, order.lat, order.lng, order.amount, order.eta, order.duration, order.status, order.note]
+        [
+          order.address,
+          order.lat,
+          order.lng,
+          order.amount,
+          order.eta,
+          order.duration,
+          order.status,
+          order.note,
+        ]
       );
 
       const orderId = result.rows[0].id;
