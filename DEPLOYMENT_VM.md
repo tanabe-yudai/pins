@@ -69,9 +69,9 @@ gcloud compute instances create pin-deli-vm \
 VMインスタンスのページで「ネットワークの詳細を表示」をクリックし、ファイアウォールルールを確認:
 
 ```bash
-# ポート3000（Web）とポート3001（API）を開放
+# ポート80（Web）とポート3001（API）を開放
 gcloud compute firewall-rules create allow-pin-deli \
-  --allow=tcp:3000,tcp:3001 \
+  --allow=tcp:80,tcp:3001 \
   --target-tags=http-server
 ```
 
@@ -83,7 +83,7 @@ gcloud compute firewall-rules create allow-pin-deli \
    - **名前**: `allow-pin-deli`
    - **ターゲットタグ**: `http-server`
    - **送信元IPv4範囲**: `0.0.0.0/0`
-   - **プロトコルとポート**: `tcp:3000,3001`
+   - **プロトコルとポート**: `tcp:80,3001`
 
 ### 3. VMへのSSH接続
 
@@ -189,7 +189,7 @@ gcloud compute instances describe pin-deli-vm \
 ブラウザでアクセス:
 
 ```
-http://<外部IP>:3000
+http://<外部IP>
 ```
 
 APIヘルスチェック:
