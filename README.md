@@ -172,9 +172,7 @@ docker-compose exec api npm run seed
 
 ## 本番環境へのデプロイ
 
-### VM インスタンスへのデプロイ（最もシンプル）
-
-GCP Compute EngineやAWS EC2などのVMインスタンスに直接デプロイする方法です。
+本番環境では `docker-compose.prod.yml` を使用します。
 
 ```bash
 # 1. VMインスタンスを作成（Ubuntu 22.04推奨）
@@ -191,23 +189,12 @@ cp .env.example .env
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-**コスト**: 月額 $7-20（GCP e2-microからe2-small）
-**所要時間**: 約30分
+### 対応デプロイ先
 
-詳細な手順は [DEPLOYMENT_VM.md](DEPLOYMENT_VM.md) を参照してください。
-
-### Railway へのデプロイ（PaaS）
-
-Railwayは docker-compose に対応しており、GitHubから自動デプロイできます。
-
-詳細な手順は [DEPLOYMENT.md](DEPLOYMENT.md) を参照してください。
-
-### その他のデプロイ先
-
-- **AWS EC2**: VMインスタンス（VM手順と同様）
-- **Google Cloud Run**: コンテナベースのサーバーレス
-- **Render**: docker-compose 対応、無料プランあり
+- **GCP Compute Engine**: VMインスタンス（月額 $7-20）
+- **AWS EC2**: VMインスタンス
 - **DigitalOcean Droplets**: シンプルなVMサービス
+- **Render**: docker-compose 対応、無料プランあり
 
 ## 開発
 

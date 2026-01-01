@@ -8,7 +8,7 @@
 
 ## プロジェクト概要
 
-Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。OpenStreetMap/Leafletで地図表示、Nominatimでジオコーディングを行います。
+Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。Google Maps APIで地図表示・ジオコーディングを行います。
 
 ## よく使うコマンド
 
@@ -45,33 +45,40 @@ cd web && npm install && npm start
 
 ```plain
 pin-deli/
-├── api/           # Express.js REST API (ポート 3001)
-│   ├── server.js  # 全ルートを含む単一ファイルAPI
-│   └── seed.js    # サンプルデータ生成スクリプト
-├── web/           # Vanilla JS フロントエンド (ポート 3000)
-│   ├── index.html    # 店舗側 - 地図付き注文登録画面
-│   ├── orders.html   # 案件一覧 - 地図とフィルター付き
-│   ├── detail.html   # 案件詳細画面
-│   ├── delivery.html # 配達員用モバイル最適化画面
-│   ├── utils.js      # 共有設定（API_BASE_URL, STATUS_LABELS/COLORS）
-│   └── style.css     # レスポンシブスタイル
+├── api/                    # Express.js REST API (ポート 3001)
+│   └── src/
+│       ├── server.ts       # エントリーポイント
+│       ├── routes/         # APIルート（orders, geocode, health）
+│       ├── middleware/     # レート制限等
+│       ├── config/         # 設定（DB接続等）
+│       └── seed.ts         # サンプルデータ生成
+├── web/                    # TypeScript フロントエンド (ポート 80)
+│   ├── src/
+│   │   ├── pages/          # ページ別スクリプト
+│   │   ├── lib/            # 共有ライブラリ（API, map, icons等）
+│   │   ├── styles/         # CSS
+│   │   └── types/          # 型定義
+│   ├── index.html          # 店舗側 - 地図付き注文登録
+│   ├── orders.html         # 案件一覧
+│   ├── detail.html         # 案件詳細
+│   └── delivery.html       # 配達員用モバイル画面
 └── db/
-    └── init.sql   # PostgreSQLスキーマ（初回docker-compose up時に自動実行）
+    └── init.sql            # PostgreSQLスキーマ
 ```
 
 ### データフロー
 
-1. `index.html`で住所をジオコーディング（Nominatim API）して注文を作成
+1. `index.html`で住所をジオコーディング（Google Maps Geocoding API）して注文を作成
 2. PostgreSQLの`orders`テーブルに保存、ステータス履歴は`status_history`テーブルに記録
 3. 配達員が`delivery.html`でステータス更新（モバイル最適化、15秒ごとに自動更新）
 4. ステータス遷移: `pending`（待機中）→ `delivering`（配達中）→ `delivered`（配達済）→ `completed`（下げ膳済）
 
 ### 主要パターン
 
-- **API**: 全ルートを`server.js`1ファイルに集約、`pg` Poolでデータベース接続
-- **フロントエンド**: 各ページに対応する`.js`ファイル（例: `orders.html` + `orders.js`）
+- **API**: ルートごとにファイル分割（`routes/`）、`pg` Poolでデータベース接続
+- **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）
 - **ステータス更新**: データベーストランザクションでステータス履歴も同時記録（`PATCH /api/orders/:id/status`）
-- **レート制限**: 一般API（100リクエスト/15分）、ジオコーディング（1リクエスト/秒、Nominatimポリシー準拠）
+- **レート制限**: 一般API（100リクエスト/15分）、ジオコーディング（10リクエスト/分）
 
 ## APIエンドポイント
 
@@ -103,7 +110,7 @@ DB_NAME=pindeli
 
 ## サービスポート
 
-- Web UI: <http://localhost:3000>
+- Web UI: <http://localhost> (開発: 3000, 本番: 80)
 - API: <http://localhost:3001>
 - PostgreSQL: localhost:5432
 
