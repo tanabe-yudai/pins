@@ -35,5 +35,5 @@ export function setSanitizedContent(element: HTMLElement, html: string): void {
 export function escapeHtml(text: string): string {
   const div = document.createElement('div');
   div.textContent = text;
-  return div.textContent || '';
+  return div.innerHTML;
 }
