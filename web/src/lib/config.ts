@@ -6,6 +6,9 @@ import type { StatusLabels, StatusColors } from '../types';
 /** API base URL - uses proxy in dev, relative path in production */
 export const API_BASE_URL = '/api';
 
+/** API Key for authentication (null = no auth required) */
+export const API_KEY: string | null = import.meta.env.VITE_API_KEY || null;
+
 /** Google Maps API Key */
 export const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 

@@ -82,6 +82,7 @@ export interface ApiError {
 /** Application configuration */
 export interface AppConfig {
   API_BASE_URL: string;
+  API_KEY: string | null;
   DEFAULT_MAP_CENTER: Coordinate;
   DEFAULT_MAP_ZOOM: number;
   AUTO_REFRESH_INTERVAL: number;

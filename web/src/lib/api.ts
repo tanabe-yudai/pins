@@ -1,7 +1,7 @@
 /**
  * API Client for Pin-Deli backend
  */
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, API_KEY } from './config';
 import type {
   Order,
   OrderWithHistory,
@@ -35,6 +35,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     'Content-Type': 'application/json',
     ...options.headers,
   };
+
+  if (API_KEY) {
+    (headers as Record<string, string>)['X-API-Key'] = API_KEY;
+  }
 
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
