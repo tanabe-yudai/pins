@@ -221,8 +221,17 @@ async function init(): Promise<void> {
   }
 
   try {
-    // Initialize map
-    map = await initMap('map');
+    // Try to get current location for initial map center
+    let initialCenter: { lat: number; lng: number } | undefined;
+    try {
+      initialCenter = await getCurrentPosition();
+    } catch {
+      // Silently fall back to default center if geolocation fails
+      console.log('Using default map center (geolocation unavailable)');
+    }
+
+    // Initialize map with current location or default center
+    map = await initMap('map', { center: initialCenter });
 
     // Event listeners
     getElementById('orderForm').addEventListener('submit', handleFormSubmit);
