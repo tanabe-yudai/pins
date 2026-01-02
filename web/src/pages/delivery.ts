@@ -78,10 +78,10 @@ function displayOrders(): void {
           <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
         </div>
         ${order.customer_name ? `<div class="delivery-customer-name">${order.customer_name}</div>` : ''}
-        <div class="order-address" style="margin: 0.5rem 0; font-size: 1.1rem;">
+        <div class="delivery-order-address">
           📍 ${order.address}
         </div>
-        <div class="order-meta" style="margin-bottom: 0.5rem;">
+        <div class="delivery-order-meta">
           <span>💰 ${formatCurrency(order.amount)}</span>
           <span>🕐 ${formatDate(order.eta)}</span>
         </div>
@@ -93,7 +93,7 @@ function displayOrders(): void {
         <div class="change-calculator">
           <div class="change-calculator-title">💴 お釣り計算</div>
           <div class="change-calculator-input">
-            <label style="min-width: 80px;">受取金額:</label>
+            <label class="delivery-meta-label">受取金額:</label>
             <input
               type="number"
               class="received-amount-input"
@@ -101,7 +101,7 @@ function displayOrders(): void {
               data-amount="${order.amount}"
               placeholder="受け取った金額"
             />
-            <span style="min-width: 30px; text-align: right;">円</span>
+            <span class="delivery-meta-unit">円</span>
           </div>
           <div class="change-display" data-order-id="${order.id}"></div>
         </div>

@@ -241,17 +241,6 @@ async function init(): Promise<void> {
     const locationButton = document.createElement('button');
     locationButton.textContent = '📍 現在地';
     locationButton.className = 'btn-current-location';
-    locationButton.style.cssText = `
-      background-color: white;
-      border: 2px solid #ccc;
-      border-radius: 4px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-      cursor: pointer;
-      margin: 10px;
-      padding: 10px;
-      font-size: 14px;
-      font-weight: bold;
-    `;
     locationButton.addEventListener('click', handleGetCurrentLocation);
 
     // Add button to map

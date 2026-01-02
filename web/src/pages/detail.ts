@@ -89,7 +89,7 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
       </div>
 
       <!-- Customer Name -->
-      <div class="detail-row view-mode" ${!order.customer_name ? 'style="display: none;"' : ''}>
+      <div class="detail-row view-mode ${!order.customer_name ? 'detail-row-hidden' : ''}">
         <div class="detail-label">お客様名</div>
         <div class="detail-value">${escapeHtml(order.customer_name)}</div>
       </div>
@@ -137,7 +137,7 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
       </div>
 
       <!-- Note -->
-      <div class="detail-row view-mode" ${!order.note ? 'style="display: none;"' : ''}>
+      <div class="detail-row view-mode ${!order.note ? 'detail-row-hidden' : ''}">
         <div class="detail-label">備考</div>
         <div class="detail-value">${escapeHtml(order.note)}</div>
       </div>
@@ -178,10 +178,10 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
 
     <div class="detail-section">
       <h3>地図</h3>
-      <p class="map-edit-hint edit-mode" style="margin-top: 0.5rem; color: var(--color-text-secondary, #666); font-size: 0.9rem;">
+      <p class="map-edit-hint edit-mode map-edit-hint-text">
         📍 地図をクリックして住所を設定できます
       </p>
-      <div id="map" style="height: 400px; margin-top: 1rem;"></div>
+      <div id="map" class="map-container-detail"></div>
     </div>
 
     <div class="detail-section">
@@ -250,15 +250,15 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
         <div class="history-status">
           <span class="status-badge ${item.status}">${STATUS_LABELS[item.status]}</span>
         </div>
-        ${item.note ? `<div style="margin-top: 0.5rem;">${item.note}</div>` : ''}
+        ${item.note ? `<div class="history-note">${item.note}</div>` : ''}
         ${
           item.received_amount
             ? `
-        <div style="margin-top: 0.5rem; padding: 0.5rem; background: #f0f8ff; border-radius: 4px;">
-          <div style="font-size: 0.9rem; color: #555;">💴 受取金額: ¥${item.received_amount.toLocaleString()}</div>
+        <div class="history-payment-info">
+          <div class="history-received-amount">💴 受取金額: ¥${item.received_amount.toLocaleString()}</div>
           ${
             change !== null
-              ? `<div style="font-size: 0.9rem; font-weight: 600; color: ${change >= 0 ? '#27ae60' : '#e74c3c'};">お釣り: ¥${change.toLocaleString()}</div>`
+              ? `<div class="history-change ${change >= 0 ? 'history-change-positive' : 'history-change-negative'}">お釣り: ¥${change.toLocaleString()}</div>`
               : ''
           }
         </div>
@@ -363,7 +363,7 @@ async function handleMapClickForEdit(event: google.maps.MapMouseEvent): Promise<
 
     // Show info window
     const infoWindow = new google.maps.InfoWindow({
-      content: `<div style="color: #333;">${address}</div>`,
+      content: `<div class="infowindow-address-text">${address}</div>`,
     });
     infoWindow.open(detailMap, editMarker);
 

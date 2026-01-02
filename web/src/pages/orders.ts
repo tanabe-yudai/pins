@@ -86,18 +86,18 @@ function displayOrders(): void {
       <div class="order-card status-${order.status}" data-order-id="${order.id}">
         <div class="order-header">
           <span class="order-id">#${order.id}</span>
-          <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <div class="order-actions-container">
             <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
-            <button class="btn-delete" data-delete="${order.id}" title="削除" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; color: #dc3545; padding: 0.25rem;">🗑️</button>
+            <button class="btn-delete" data-delete="${order.id}" title="削除">🗑️</button>
           </div>
         </div>
-        ${order.customer_name ? `<div style="font-weight: 600; font-size: 1.1rem; margin-bottom: 0.25rem;">${order.customer_name}</div>` : ''}
+        ${order.customer_name ? `<div class="order-customer-name">${order.customer_name}</div>` : ''}
         <div class="order-address">${order.address}</div>
         <div class="order-meta">
           <span>💰 ${formatCurrency(order.amount)}</span>
           <span>🕐 ${formatDate(order.eta)}</span>
         </div>
-        ${order.note ? `<div style="margin-top: 0.5rem; font-size: 0.9rem; color: #777;">📝 ${order.note}</div>` : ''}
+        ${order.note ? `<div class="order-note-inline">📝 ${order.note}</div>` : ''}
       </div>
     `
     )
