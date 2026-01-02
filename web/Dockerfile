@@ -1,17 +1,8 @@
+# syntax=docker/dockerfile:1
 # Build stage
 FROM node:18-alpine AS builder
 
 WORKDIR /app
-
-# Receive build arguments
-ARG VITE_GOOGLE_MAPS_API_KEY
-ARG VITE_SITE_TITLE
-ARG VITE_SITE_TITLE_ICON
-
-# Set as environment variables for Vite build
-ENV VITE_GOOGLE_MAPS_API_KEY=${VITE_GOOGLE_MAPS_API_KEY}
-ENV VITE_SITE_TITLE=${VITE_SITE_TITLE}
-ENV VITE_SITE_TITLE_ICON=${VITE_SITE_TITLE_ICON}
 
 COPY package*.json ./
 
@@ -19,7 +10,15 @@ RUN npm install
 
 COPY . .
 
-RUN npm run build
+# Build with secrets mounted (not persisted in image layers or history)
+# Usage: docker build --secret id=VITE_GOOGLE_MAPS_API_KEY,env=VITE_GOOGLE_MAPS_API_KEY ...
+RUN --mount=type=secret,id=VITE_GOOGLE_MAPS_API_KEY \
+    --mount=type=secret,id=VITE_SITE_TITLE \
+    --mount=type=secret,id=VITE_SITE_TITLE_ICON \
+    VITE_GOOGLE_MAPS_API_KEY=$(cat /run/secrets/VITE_GOOGLE_MAPS_API_KEY 2>/dev/null || echo "") \
+    VITE_SITE_TITLE=$(cat /run/secrets/VITE_SITE_TITLE 2>/dev/null || echo "Pin-Deli") \
+    VITE_SITE_TITLE_ICON=$(cat /run/secrets/VITE_SITE_TITLE_ICON 2>/dev/null || echo "🍕") \
+    npm run build
 
 # Production stage - serve with nginx
 FROM nginx:alpine

@@ -78,10 +78,10 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
-      args:
-        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY}
-        VITE_SITE_TITLE: ${VITE_SITE_TITLE:-Pin-Deli}
-        VITE_SITE_TITLE_ICON: ${VITE_SITE_TITLE_ICON:-📍}
+      secrets:
+        - VITE_GOOGLE_MAPS_API_KEY
+        - VITE_SITE_TITLE
+        - VITE_SITE_TITLE_ICON
     container_name: pindeli-web
     environment:
       VIRTUAL_HOST: ${DOMAIN}
@@ -93,6 +93,14 @@ services:
     depends_on:
       - api
     restart: unless-stopped
+
+secrets:
+  VITE_GOOGLE_MAPS_API_KEY:
+    environment: VITE_GOOGLE_MAPS_API_KEY
+  VITE_SITE_TITLE:
+    environment: VITE_SITE_TITLE
+  VITE_SITE_TITLE_ICON:
+    environment: VITE_SITE_TITLE_ICON
 
 volumes:
   postgres_data:
