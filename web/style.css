@@ -735,3 +735,137 @@ textarea {
 .gm-style-iw * {
     color: #000000 !important;
 }
+
+/* Edit Mode Styles */
+.edit-mode {
+    display: none;
+}
+
+.detail-row.edit-mode {
+    align-items: start;
+}
+
+.detail-row.edit-mode .detail-label label {
+    display: block;
+    padding-top: 0.5rem;
+}
+
+.detail-row.edit-mode .detail-value input,
+.detail-row.edit-mode .detail-value textarea {
+    width: 100%;
+}
+
+.required {
+    color: #e74c3c;
+}
+
+/* Edit mode buttons */
+.btn-edit {
+    background-color: var(--color-primary, #3498db);
+    color: var(--color-text-inverse, white);
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--radius-md, 4px);
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: var(--font-weight-medium, 500);
+    transition: all var(--transition-fast, 150ms);
+}
+
+.btn-edit:hover:not(:disabled) {
+    background-color: var(--color-primary-hover, #2980b9);
+    transform: translateY(-1px);
+}
+
+.btn-save {
+    background-color: var(--color-delivered, #2ecc71);
+    color: var(--color-text-inverse, white);
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--radius-md, 4px);
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: var(--font-weight-medium, 500);
+    transition: all var(--transition-fast, 150ms);
+}
+
+.btn-save:hover:not(:disabled) {
+    background-color: #27ae60;
+    transform: translateY(-1px);
+}
+
+.btn-cancel {
+    background-color: var(--color-text-secondary, #95a5a6);
+    color: var(--color-text-inverse, white);
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--radius-md, 4px);
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: var(--font-weight-medium, 500);
+    transition: all var(--transition-fast, 150ms);
+}
+
+.btn-cancel:hover:not(:disabled) {
+    background-color: #7f8c8d;
+    transform: translateY(-1px);
+}
+
+.btn-danger {
+    background-color: #dc3545;
+    color: var(--color-text-inverse, white);
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--radius-md, 4px);
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: var(--font-weight-medium, 500);
+    transition: all var(--transition-fast, 150ms);
+}
+
+.btn-danger:hover:not(:disabled) {
+    background-color: #c82333;
+    transform: translateY(-1px);
+}
+
+.detail-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+/* Ensure all buttons in detail-actions have consistent size */
+.detail-actions button,
+.detail-actions .btn-primary,
+.detail-actions .btn-edit,
+.detail-actions .btn-danger {
+    flex: 1 1 0;
+    min-width: 100px;
+    min-height: 48px;
+    width: auto !important;
+    margin: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+@media (max-width: 768px) {
+    .detail-actions {
+        flex-direction: column;
+    }
+
+    .detail-actions button {
+        width: 100%;
+        max-width: none;
+    }
+}
+
+/* Map edit hint styling */
+.map-edit-hint {
+    display: none;
+}
+
+.map-edit-hint.edit-mode {
+    display: block;
+}
