@@ -425,7 +425,7 @@ function enterEditMode(): void {
   if (!currentOrder) return;
 
   isEditMode = true;
-  originalOrder = { ...currentOrder };
+  originalOrder = structuredClone(currentOrder);
   updateUIForMode();
 }
 
