@@ -1,183 +1,212 @@
 # 📍 Pin-Deli
 
-pin-deli は、出前先を地図にピン留めして配達状況を可視化する軽量なWebアプリです。
+[![ja](https://img.shields.io/badge/lang-ja-red.svg)](README.ja.md)
 
-## 特徴
+Pin-Deli is a lightweight web app that pins delivery destinations on a map and visualizes delivery status in real-time.
 
-- 🗺️ **地図ベースの配達管理**: OpenStreetMapを使用した配達先の可視化
-- 📍 **ジオコーディング対応**: 住所入力から自動で座標を取得
-- 📱 **スマホ対応**: 配達員がスマートフォンから簡単にステータス更新
-- 🚚 **リアルタイム更新**: 配達状況をリアルタイムで追跡
-- 📊 **ステータス管理**: 待機中 → 配達中 → 配達済 → 下げ膳済の4段階管理
-- 🗺️ **ナビゲーション連携**: Google Mapsとの連携で簡単にナビ起動
+## Features
 
-## 技術スタック
+- 🗺️ **Map-based Delivery Management**: Visualize delivery destinations using Google Maps
+- 📍 **Geocoding Support**: Automatically get coordinates from address input (Google Maps Geocoding API)
+- 📱 **Mobile-friendly**: Delivery staff can easily update status from smartphones
+- 🚚 **Real-time Updates**: Track delivery status in real-time
+- 📊 **Status Management**: 4-stage status flow: Pending → Delivering → Delivered → Completed
+- 🗺️ **Navigation Integration**: Launch Google Maps navigation with one tap
+- 📍 **Current Location**: Display current location on map using GPS
+- 🔒 **Auto HTTPS**: Automatic SSL certificate acquisition and renewal with Let's Encrypt
 
-- **Frontend**: HTML, CSS, JavaScript, Leaflet.js
-- **Backend**: Node.js, Express
+## Tech Stack
+
+- **Frontend**: TypeScript, HTML, CSS, Google Maps JavaScript API
+- **Backend**: Node.js, Express, TypeScript
 - **Database**: PostgreSQL
-- **Infrastructure**: Docker, Docker Compose
+- **Infrastructure**: Docker, Docker Compose, nginx-proxy, Let's Encrypt
 
-## セットアップ
+## Quick Start (Development)
 
-### 前提条件
+### Prerequisites
 
 - Docker
 - Docker Compose
+- Google Maps API Key
 
-### インストール手順
-
-1. リポジトリをクローン
+### Setup
 
 ```bash
+# Clone repository
+git clone https://github.com/tanabe-yudai/pin-deli.git
+cd pin-deli
+
+# Configure environment variables
+cp .env.example .env
+# Edit .env and set VITE_GOOGLE_MAPS_API_KEY
+
+# Start development environment
+docker compose up -d
+
+# Seed sample data (optional)
+docker compose exec api npm run seed
+```
+
+Access the application:
+
+- Web UI: <http://localhost:3000>
+- API: <http://localhost:3001>
+
+## Production Deployment
+
+Production environment includes automatic HTTPS with Let's Encrypt.
+
+### 1. Prepare Server
+
+```bash
+# Create VM instance (Ubuntu 22.04 recommended)
+# Install Docker & Docker Compose
+
+# Clone repository
 git clone https://github.com/tanabe-yudai/pin-deli.git
 cd pin-deli
 ```
 
-2. 環境変数を設定
+### 2. Configure Environment Variables
 
 ```bash
 cp .env.example .env
 ```
 
-3. Dockerコンテナを起動
+Edit `.env` file:
 
 ```bash
-docker-compose up -d
+# Required: Domain and SSL configuration
+DOMAIN=your-domain.com
+SSL_EMAIL=admin@your-domain.com
+
+# Required: Google Maps API Key
+VITE_GOOGLE_MAPS_API_KEY=your-api-key
+
+# Required: Database (use a strong password for production)
+DB_PASSWORD=secure-random-password
 ```
 
-4. データベースの初期化が完了するまで待機（約10秒）
+### 3. Configure DNS
 
-5. サンプルデータを投入（オプション）
+Point your domain's A record to your server's IP address.
+
+### 4. Start Application
 
 ```bash
-docker-compose exec api npm run seed
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-6. アプリケーションにアクセス
+On first startup, Let's Encrypt will automatically obtain SSL certificates (1-2 minutes).
 
-- Web UI: http://localhost:3000
-- API: http://localhost:3001
+### Supported Deployment Targets
 
-## 使い方
+- **GCP Compute Engine**: VM instance ($7-20/month)
+- **AWS EC2**: VM instance
+- **DigitalOcean Droplets**: Simple VM service
 
-### 店舗側（配達先登録）
+## Usage
 
-1. ブラウザで `http://localhost:3000` にアクセス
-2. 「地図・登録」ページで配達先情報を入力
-3. 住所を入力して「ジオコーディング」ボタンをクリックすると自動で緯度経度を取得
-4. または地図上をクリックして直接座標を指定
-5. 金額、配達予定時刻、所要時間、備考を入力
-6. 「登録」ボタンをクリック
+### Store Side (Register Deliveries)
 
-### 配達員側（ステータス更新）
+1. Access the app in your browser
+2. Go to "Map/Register" page and enter delivery information
+3. Set address using one of three methods:
+   - **Manual Entry**: Type address directly
+   - **Map Click**: Click on map to auto-fill address
+   - **Current Location**: Click "📍 Current Location" button
+4. Enter amount, estimated delivery time, and notes
+5. Click "Register" button
 
-1. スマートフォンで `http://localhost:3000/delivery.html` にアクセス
-2. 配達案件一覧が表示される
-3. 各案件のボタンで以下のアクションが可能:
-   - 🚚 配達開始: ステータスを「配達中」に変更
-   - ✅ 出前済: ステータスを「配達済」に変更
-   - 🍽️ 下げ膳済: ステータスを「下げ膳済」に変更
-   - 🗺️ ナビ起動: Google Mapsでナビゲーションを開始
+### Delivery Staff (Update Status)
 
-### 案件一覧・地図表示
+1. Access `/delivery.html` on smartphone
+2. View list of delivery orders
+3. Use buttons for each order:
+   - 🚚 Start Delivery: Change status to "Delivering"
+   - ✅ Delivered: Change status to "Delivered"
+   - 🍽️ Completed: Change status to "Completed"
+   - 🗺️ Navigate: Open Google Maps navigation
 
-1. 「案件一覧」ページで全案件を表示
-2. ステータスでフィルタリング可能
-3. 地図上に色分けされたピンで表示:
-   - 🟠 オレンジ: 待機中
-   - 🔵 青: 配達中
-   - 🟢 緑: 配達済
-   - ⚪ グレー: 下げ膳済
-4. 案件カードをクリックで詳細ページへ
+### Status Colors
 
-## データベース構造
+- 🟠 Orange: Pending
+- 🔵 Blue: Delivering
+- 🟢 Green: Delivered
+- ⚪ Gray: Completed
 
-### orders テーブル
+## API Endpoints
 
-| カラム名 | 型 | 説明 |
-|---------|-----|------|
-| id | SERIAL | 主キー |
-| address | TEXT | 配達先住所 |
-| lat | DECIMAL(10,8) | 緯度 |
-| lng | DECIMAL(11,8) | 経度 |
-| amount | INTEGER | 金額（円） |
-| eta | TIMESTAMP | 配達予定時刻 |
-| duration | INTEGER | 所要時間（分） |
-| status | VARCHAR(50) | ステータス |
-| note | TEXT | 備考 |
-| created_at | TIMESTAMP | 作成日時 |
-| updated_at | TIMESTAMP | 更新日時 |
+| Method | Endpoint | Description |
+| ------ | -------- | ----------- |
+| GET | /api/health | Health check |
+| POST | /api/geocode | Address to coordinates |
+| GET | /api/orders | Get all orders |
+| GET | /api/orders/:id | Get order details |
+| POST | /api/orders | Create order |
+| PUT | /api/orders/:id | Update order |
+| PATCH | /api/orders/:id/status | Update status |
+| DELETE | /api/orders/:id | Delete order |
 
-### status_history テーブル
+## Environment Variables
 
-| カラム名 | 型 | 説明 |
-|---------|-----|------|
-| id | SERIAL | 主キー |
-| order_id | INTEGER | 注文ID（外部キー） |
-| status | VARCHAR(50) | ステータス |
-| note | TEXT | メモ |
-| changed_at | TIMESTAMP | 変更日時 |
+### Required
 
-## API エンドポイント
+| Variable | Description |
+| -------- | ----------- |
+| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps API Key |
+| `DOMAIN` | Production domain (production only) |
+| `SSL_EMAIL` | Let's Encrypt notification email (production only) |
 
-### Orders
+### Optional
 
-- `GET /api/orders` - 全案件取得
-- `GET /api/orders/:id` - 案件詳細取得
-- `POST /api/orders` - 案件作成
-- `PUT /api/orders/:id` - 案件更新
-- `DELETE /api/orders/:id` - 案件削除
-- `PATCH /api/orders/:id/status` - ステータス更新
+| Variable | Default | Description |
+| -------- | ------- | ----------- |
+| `VITE_SITE_TITLE` | Pin-Deli | Site title |
+| `VITE_SITE_TITLE_ICON` | 📍 | Site icon |
+| `DB_USER` | postgres | Database user |
+| `DB_PASSWORD` | postgres | Database password |
+| `DB_NAME` | pindeli | Database name |
 
-### Geocoding
+All UI text can be customized via environment variables. See `.env.example` for details.
 
-- `POST /api/geocode` - 住所からジオコーディング
+## Development
 
-### Health Check
-
-- `GET /api/health` - ヘルスチェック
-
-## 開発
-
-### ローカル開発環境
+### Local Development (Without Docker)
 
 ```bash
-# APIサーバーを開発モードで起動
-cd api
-npm install
-npm run dev
+# API
+cd api && npm install && npm run dev
 
-# Webサーバーを開発モードで起動
-cd web
-npm install
-npm start
+# Web
+cd web && npm install && npm start
 ```
 
-### データベース操作
+### Database Operations
 
 ```bash
-# PostgreSQLに接続
-docker-compose exec db psql -U postgres -d pindeli
+# Connect to PostgreSQL
+docker compose exec db psql -U postgres -d pindeli
 
-# テーブル一覧表示
+# List tables
 \dt
 
-# データ確認
+# Query data
 SELECT * FROM orders;
-SELECT * FROM status_history;
 ```
 
-## ライセンス
+## License
 
-MIT License - 詳細は [LICENSE](LICENSE) ファイルを参照してください。
+MIT License - See [LICENSE](LICENSE) for details.
 
-### 使用しているサービスとライセンス
+### Third-party Services
 
-- **OpenStreetMap**: 地図データは [OpenStreetMap](https://www.openstreetmap.org/) の貢献者によって提供され、[Open Database License (ODbL)](https://www.openstreetmap.org/copyright) の下でライセンスされています。
-- **Nominatim Geocoding API**: [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) は [usage policy](https://operations.osmfoundation.org/policies/nominatim/) に従って使用されています。
-- **Leaflet.js**: BSD 2-Clause License
+- **Google Maps Platform**: Used according to [Terms of Service](https://cloud.google.com/maps-platform/terms)
+  - Maps JavaScript API
+  - Geocoding API
+  - $200/month free tier available
 
-## 作者
+## Author
 
-田邉 優汰 (tanabe-yudai)
+Yudai Tanabe (tanabe-yudai)

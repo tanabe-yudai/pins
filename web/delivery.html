@@ -3,17 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
     <title>配達更新 - Pin-Deli</title>
+    <link rel="stylesheet" href="/src/styles/variables.css">
+    <link rel="stylesheet" href="/src/styles/animations.css">
+    <link rel="stylesheet" href="/src/styles/components.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <nav class="navbar">
         <div class="container">
-            <h1>📍 Pin-Deli</h1>
+            <h1><a href="orders.html" class="site-title" id="siteTitle">📍 Pin-Deli</a></h1>
             <div class="nav-links">
                 <a href="index.html">地図・登録</a>
                 <a href="orders.html">案件一覧</a>
                 <a href="delivery.html" class="active">配達更新</a>
+                <button class="theme-toggle" id="themeToggle" aria-label="テーマ切り替え">
+                    <span class="theme-icon"></span>
+                </button>
             </div>
         </div>
     </nav>
@@ -24,7 +31,6 @@
         <div id="deliveryList" class="delivery-list"></div>
     </div>
 
-    <script src="utils.js"></script>
-    <script src="delivery.js"></script>
+    <script type="module" src="/src/pages/delivery.ts"></script>
 </body>
 </html>
