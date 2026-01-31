@@ -103,11 +103,17 @@ export const APP_LABELS = {
 } as const;
 
 /**
- * Initialize site title from environment variables
+ * Initialize site title and browser tab title from environment variables
  */
-export function initSiteTitle(): void {
+export function initSiteTitle(pageTitle?: string): void {
   const siteTitleElement = document.getElementById('siteTitle');
   if (siteTitleElement) {
     siteTitleElement.textContent = `${APP_LABELS.siteTitleIcon} ${APP_LABELS.siteTitle}`;
+  }
+
+  if (pageTitle) {
+    document.title = `${pageTitle} - ${APP_LABELS.siteTitle}`;
+  } else {
+    document.title = APP_LABELS.siteTitle;
   }
 }

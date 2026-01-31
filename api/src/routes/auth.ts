@@ -17,7 +17,9 @@ import {
   getAuthorizationUrl,
   handleCallback,
   generateOIDCState,
+  passwordGrant,
 } from '../services/oidc';
+import { changeUserPassword } from '../services/keycloakAdmin';
 
 const router = Router();
 
@@ -26,6 +28,120 @@ const oidcStates = new Map<string, { nonce: string; expiresAt: number }>();
 
 // Initialize OIDC on startup
 initializeOIDC().catch(console.error);
+
+/**
+ * POST /auth/login - Login with username/password via Keycloak Direct Access Grant
+ */
+router.post(
+  '/login',
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!isOIDCEnabled()) {
+        throw new AppError('認証サービスが無効です', 503);
+      }
+
+      const { username, password } = req.body;
+      if (!username || !password) {
+        throw new AppError('ユーザー名とパスワードを入力してください', 400);
+      }
+
+      const result = await passwordGrant(username, password);
+
+      setTokenCookies(res, result.accessToken, result.refreshToken);
+
+      const csrfToken = crypto.randomBytes(32).toString('hex');
+      res.cookie(CSRF_TOKEN_COOKIE, csrfToken, {
+        httpOnly: false,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        path: '/',
+      });
+
+      res.json({
+        success: true,
+        user: result.user,
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        return next(error);
+      }
+      // Keycloak returns specific error descriptions for required actions
+      const desc = (error as { error_description?: string }).error_description;
+      if (desc === 'Account is not fully set up') {
+        return next(new AppError('パスワードの変更が必要です。新しいパスワードを設定してください。', 403, 'PASSWORD_CHANGE_REQUIRED'));
+      }
+      if (desc === 'Account disabled') {
+        return next(new AppError('アカウントが無効化されています。', 403));
+      }
+      next(new AppError('ユーザー名またはパスワードが正しくありません', 401));
+    }
+  }
+);
+
+/**
+ * POST /auth/change-password - Change password for users with UPDATE_PASSWORD required action
+ */
+router.post(
+  '/change-password',
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!isOIDCEnabled()) {
+        throw new AppError('認証サービスが無効です', 503);
+      }
+
+      const { username, currentPassword, newPassword } = req.body;
+      if (!username || !currentPassword || !newPassword) {
+        throw new AppError('ユーザー名、現在のパスワード、新しいパスワードを入力してください', 400);
+      }
+
+      if (newPassword.length < 8) {
+        throw new AppError('新しいパスワードは8文字以上で入力してください', 400);
+      }
+
+      // Verify current credentials: "Account is not fully set up" confirms correct password
+      try {
+        await passwordGrant(username, currentPassword);
+        // If grant succeeds, user doesn't need password change
+        throw new AppError('パスワード変更は不要です。通常のログインをご利用ください。', 400);
+      } catch (grantError) {
+        if (grantError instanceof AppError) throw grantError;
+        const desc = (grantError as { error_description?: string }).error_description;
+        if (desc !== 'Account is not fully set up') {
+          throw new AppError('現在のパスワードが正しくありません', 401);
+        }
+      }
+
+      // Use Keycloak Admin API to change password and remove required action
+      await changeUserPassword(username, newPassword);
+
+      // Auto-login with new password
+      const result = await passwordGrant(username, newPassword);
+
+      setTokenCookies(res, result.accessToken, result.refreshToken);
+
+      const csrfToken = crypto.randomBytes(32).toString('hex');
+      res.cookie(CSRF_TOKEN_COOKIE, csrfToken, {
+        httpOnly: false,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        path: '/',
+      });
+
+      res.json({
+        success: true,
+        user: result.user,
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        return next(error);
+      }
+      console.error('Password change failed:', error);
+      next(new AppError('パスワードの変更に失敗しました', 500));
+    }
+  }
+);
 
 /**
  * POST /auth/logout - Logout and clear cookies

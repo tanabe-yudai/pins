@@ -4,7 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#ffffff">
-    <title>ログイン - Pin-Deli</title>
+    <script>
+      (function() {
+        var t = localStorage.getItem('pin-deli-theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (t === 'dark' || (t === 'system' && prefersDark) || (!t && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
+    <title>ログイン</title>
     <link rel="stylesheet" href="/src/styles/variables.css">
     <link rel="stylesheet" href="/src/styles/animations.css">
     <link rel="stylesheet" href="/src/styles/components.css">
@@ -19,26 +28,48 @@
             text-align: center;
             margin-bottom: 2rem;
         }
-        .auth-header h2 {
-            margin-bottom: 0.5rem;
+        .login-form .form-group {
+            margin-bottom: 1rem;
         }
-        .btn-oidc {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-            width: 100%;
-            background: var(--bg-secondary);
-            border: 1px solid var(--border-color);
+        .login-form label {
+            display: block;
+            margin-bottom: 0.25rem;
+            font-weight: 500;
             color: var(--text-color);
+        }
+        .login-form input {
+            width: 100%;
+            padding: 0.625rem 0.75rem;
+            border: 1px solid var(--color-border-secondary);
+            border-radius: 4px;
+            font-size: 1rem;
+            background: var(--bg-primary);
+            color: var(--text-color);
+            box-sizing: border-box;
+        }
+        .login-form input:focus {
+            outline: none;
+            border-color: var(--color-primary, #3498db);
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+        .btn-login {
+            width: 100%;
             padding: 0.75rem 1rem;
+            background: var(--color-primary, #3498db);
+            color: white;
+            border: none;
             border-radius: 4px;
             cursor: pointer;
-            transition: background 0.2s, color 0.2s;
             font-size: 1rem;
+            font-weight: 500;
+            transition: background 0.2s;
         }
-        .btn-oidc:hover {
-            background: var(--bg-tertiary);
+        .btn-login:hover {
+            background: var(--color-primary-hover, #2980b9);
+        }
+        .btn-login:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
         }
         .error-message {
             background: #fee2e2;
@@ -52,12 +83,42 @@
         .error-message.show {
             display: block;
         }
+        .change-password-info {
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            padding: 0.75rem;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+            font-size: 0.875rem;
+            line-height: 1.5;
+        }
+        [data-theme="dark"] .change-password-info {
+            background: #78350f;
+            border-color: #92400e;
+            color: #fde68a;
+        }
+        .btn-back-to-login {
+            width: 100%;
+            padding: 0.5rem 1rem;
+            background: transparent;
+            color: var(--text-color, #374151);
+            border: 1px solid var(--color-border-secondary, #d1d5db);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+            transition: background 0.2s;
+        }
+        .btn-back-to-login:hover {
+            background: var(--bg-secondary, #f3f4f6);
+        }
     </style>
 </head>
 <body>
     <nav class="navbar">
         <div class="container">
-            <h1><a href="/" class="site-title" id="siteTitle">Pin-Deli</a></h1>
+            <h1><a href="/" class="site-title" id="siteTitle"></a></h1>
             <div class="nav-links">
                 <button class="theme-toggle" id="themeToggle" aria-label="テーマ切り替え">
                     <span class="theme-icon"></span>
@@ -70,14 +131,41 @@
         <div class="auth-container card">
             <div class="auth-header">
                 <h2>ログイン</h2>
-                <p id="loginDescription">ログインしてください</p>
             </div>
 
             <div id="errorMessage" class="error-message"></div>
 
-            <button type="button" class="btn-oidc" id="oidcLoginBtn">
-                外部アカウントでログイン
-            </button>
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="username">ユーザー名</label>
+                    <input type="text" id="username" name="username" required autocomplete="username" autofocus>
+                </div>
+                <div class="form-group">
+                    <label for="password">パスワード</label>
+                    <input type="password" id="password" name="password" required autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn-login" id="loginBtn">ログイン</button>
+            </form>
+
+            <form id="changePasswordForm" class="login-form" style="display: none;">
+                <p class="change-password-info">
+                    パスワードの変更が必要です。新しいパスワードを設定してください。
+                </p>
+                <div class="form-group">
+                    <label for="newPassword">新しいパスワード</label>
+                    <input type="password" id="newPassword" name="newPassword" required autocomplete="new-password" minlength="8" placeholder="8文字以上">
+                </div>
+                <div class="form-group">
+                    <label for="confirmPassword">新しいパスワード（確認）</label>
+                    <input type="password" id="confirmPassword" name="confirmPassword" required autocomplete="new-password" minlength="8" placeholder="もう一度入力してください">
+                </div>
+                <button type="submit" class="btn-login" id="changePasswordBtn">
+                    パスワードを変更してログイン
+                </button>
+                <button type="button" class="btn-back-to-login" id="backToLoginBtn">
+                    ← ログインに戻る
+                </button>
+            </form>
         </div>
     </div>
 

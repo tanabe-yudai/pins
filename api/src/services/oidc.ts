@@ -43,22 +43,8 @@ export async function initializeOIDC(): Promise<void> {
 
   try {
     const discovered = await Issuer.discover(issuerUrl);
-    const browserIssuerUrl = process.env.OIDC_BROWSER_ISSUER_URL;
 
-    // In Docker environments, the internal issuer URL (keycloak:8080) differs
-    // from the browser-accessible URL (localhost:8080). Keycloak embeds the
-    // browser URL as the "iss" claim in tokens, so we must construct an Issuer
-    // that expects the browser URL for token validation while using internal
-    // endpoints for API-to-Keycloak communication.
-    let issuer = discovered;
-    if (browserIssuerUrl && browserIssuerUrl !== issuerUrl) {
-      issuer = new Issuer({
-        ...discovered.metadata,
-        issuer: browserIssuerUrl,
-      });
-    }
-
-    oidcClient = new issuer.Client({
+    oidcClient = new discovered.Client({
       client_id: clientId,
       client_secret: clientSecret,
       response_types: ['code'],
@@ -169,9 +155,7 @@ export async function verifyAccessToken(token: string): Promise<JWTPayload> {
     throw new Error('JWKS not initialized');
   }
 
-  // Use browser issuer URL for validation (Keycloak embeds this in tokens)
-  const browserIssuerUrl = process.env.OIDC_BROWSER_ISSUER_URL;
-  const issuerUrl = browserIssuerUrl || process.env.OIDC_ISSUER_URL;
+  const issuerUrl = process.env.OIDC_ISSUER_URL;
 
   const { payload } = await jwtVerify(token, jwks, {
     issuer: issuerUrl,
@@ -200,6 +184,51 @@ export async function refreshAccessToken(
     console.error('Token refresh failed:', error);
     return null;
   }
+}
+
+/**
+ * Authenticate user with username/password via Keycloak's Direct Access Grant
+ */
+export async function passwordGrant(
+  username: string,
+  password: string
+): Promise<OIDCCallbackResult> {
+  if (!oidcClient) {
+    throw new Error('OIDC is not initialized');
+  }
+
+  const tokenSet = await oidcClient.grant({
+    grant_type: 'password',
+    username,
+    password,
+    scope: 'openid email profile',
+  });
+
+  if (!tokenSet.access_token || !tokenSet.refresh_token) {
+    throw new Error('Token not provided');
+  }
+
+  const claims = tokenSet.claims();
+  let email = claims.email as string | undefined;
+
+  if (!email && tokenSet.access_token) {
+    const userInfoResponse = await oidcClient.userinfo(tokenSet.access_token);
+    email = userInfoResponse.email as string;
+  }
+
+  if (!email) {
+    throw new Error('Email not provided by OIDC provider');
+  }
+
+  return {
+    accessToken: tokenSet.access_token,
+    refreshToken: tokenSet.refresh_token,
+    user: {
+      sub: claims.sub,
+      email,
+      name: claims.name as string | undefined,
+    },
+  };
 }
 
 /**

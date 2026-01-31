@@ -25,6 +25,8 @@ declare global {
  */
 const PUBLIC_ROUTES = [
   '/health',
+  '/auth/login',
+  '/auth/change-password',
   '/auth/oidc',
   '/auth/oidc/callback',
   '/auth/oidc/status',

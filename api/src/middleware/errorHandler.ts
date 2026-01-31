@@ -7,11 +7,13 @@ import { Request, Response, NextFunction } from 'express';
 export class AppError extends Error {
   public statusCode: number;
   public isOperational: boolean;
+  public code?: string;
 
-  constructor(message: string, statusCode: number) {
+  constructor(message: string, statusCode: number, code?: string) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = true;
+    this.code = code;
     Error.captureStackTrace(this, this.constructor);
   }
 }
@@ -52,6 +54,7 @@ export function errorHandler(
 
   res.status(statusCode).json({
     error: message,
+    ...((err as AppError).code && { code: (err as AppError).code }),
     ...(process.env.NODE_ENV !== 'production' && { stack: err.stack }),
   });
 }

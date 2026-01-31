@@ -8,7 +8,7 @@ import { getElementById, openNavigation, formatCurrency, formatDate } from '../l
 import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initTheme, toggleTheme } from '../lib/theme';
-import { initSiteTitle } from '../lib/config';
+import { initSiteTitle, APP_LABELS } from '../lib/config';
 import { initIcons } from '../lib/icons';
 import { requireAuth } from '../lib/authGuard';
 import { auth } from '../lib/auth';
@@ -241,7 +241,7 @@ async function init(): Promise<void> {
 
   // Initialize theme
   initTheme();
-  initSiteTitle();
+  initSiteTitle(APP_LABELS.pageDeliveryUpdate);
 
   // Theme toggle button
   const themeToggle = getElementById('themeToggle');

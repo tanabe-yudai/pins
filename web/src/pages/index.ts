@@ -13,7 +13,7 @@ import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
 import { initTheme, toggleTheme } from '../lib/theme';
 import { initIcons } from '../lib/icons';
-import { initSiteTitle } from '../lib/config';
+import { initSiteTitle, APP_LABELS } from '../lib/config';
 import { requireAuth } from '../lib/authGuard';
 import { auth } from '../lib/auth';
 import type { Order, CreateOrderRequest } from '../types';
@@ -214,7 +214,7 @@ function setDefaultETA(): void {
 async function init(): Promise<void> {
   // Initialize theme and site title
   initTheme();
-  initSiteTitle();
+  initSiteTitle(APP_LABELS.pageMapRegister);
 
   const user = await requireAuth();
   const userDisplay = document.getElementById('userDisplay');

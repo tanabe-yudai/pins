@@ -125,25 +125,63 @@ class AuthManager {
   }
 
   /**
-   * Check if OIDC is enabled
+   * Login with username and password
    */
-  async isOidcEnabled(): Promise<boolean> {
-    try {
-      const response = await fetch('/api/auth/oidc/status', {
-        credentials: 'include',
-      });
-      const data = await response.json();
-      return data.enabled;
-    } catch {
-      return false;
+  async login(username: string, password: string): Promise<User> {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      const error = new Error(data.error || 'ログインに失敗しました');
+      (error as Error & { code?: string }).code = data.code;
+      throw error;
     }
+
+    const data = await response.json();
+    this.setState({
+      isAuthenticated: true,
+      user: data.user,
+      isLoading: false,
+    });
+    this.initialized = true;
+
+    return data.user;
   }
 
   /**
-   * Start OIDC login flow
+   * Change password for users with UPDATE_PASSWORD required action
    */
-  startOidcLogin(): void {
-    window.location.href = '/api/auth/oidc';
+  async changePassword(
+    username: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<User> {
+    const response = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, currentPassword, newPassword }),
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'パスワードの変更に失敗しました');
+    }
+
+    const data = await response.json();
+    this.setState({
+      isAuthenticated: true,
+      user: data.user,
+      isLoading: false,
+    });
+    this.initialized = true;
+
+    return data.user;
   }
 
   /**
