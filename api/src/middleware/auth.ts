@@ -1,31 +1,141 @@
+/**
+ * Authentication Middleware
+ * JWT-based authentication using HttpOnly cookies
+ */
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
+import { verifyAccessToken, refreshAccessToken } from '../services/oidc';
+import { TokenUser } from '../types';
+
+export const ACCESS_TOKEN_COOKIE = 'access_token';
+export const REFRESH_TOKEN_COOKIE = 'refresh_token';
+export const CSRF_TOKEN_COOKIE = 'csrf_token';
+
+// Extend Express Request type to include user
+declare global {
+  namespace Express {
+    interface Request {
+      user?: TokenUser;
+    }
+  }
+}
 
 /**
- * API Key authentication middleware
- * Validates X-API-Key header against configured API_KEY environment variable
+ * Public routes that don't require authentication
  */
-function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
-  // Skip authentication for health check
-  if (req.path === '/health') {
+const PUBLIC_ROUTES = [
+  '/health',
+  '/auth/oidc',
+  '/auth/oidc/callback',
+  '/auth/oidc/status',
+];
+
+function isPublicRoute(path: string): boolean {
+  return PUBLIC_ROUTES.some((route) => path === route || path.startsWith(route + '/'));
+}
+
+/**
+ * Set JWT tokens as HttpOnly cookies
+ */
+export function setTokenCookies(
+  res: Response,
+  accessToken: string,
+  refreshToken: string
+): void {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const cookieBase = {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: 'lax' as const,
+    path: '/',
+  };
+
+  res.cookie(ACCESS_TOKEN_COOKIE, accessToken, {
+    ...cookieBase,
+    maxAge: 30 * 60 * 1000, // 30 minutes
+  });
+
+  res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, {
+    ...cookieBase,
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  });
+}
+
+/**
+ * Main authentication middleware
+ * Validates JWT from cookie and attaches user to request
+ */
+export async function authMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  if (isPublicRoute(req.path)) {
     return next();
   }
 
-  // Skip authentication if API_KEY is not configured (development mode)
-  const apiKey = process.env.API_KEY;
-  if (!apiKey) {
+  const accessToken = req.cookies?.[ACCESS_TOKEN_COOKIE];
+  const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
+
+  if (!accessToken && !refreshToken) {
+    return next(new AppError('認証が必要です', 401));
+  }
+
+  // 1. Validate access_token
+  if (accessToken) {
+    try {
+      const payload = await verifyAccessToken(accessToken);
+      req.user = {
+        sub: payload.sub as string,
+        email: payload.email as string,
+        name: payload.name as string | undefined,
+      };
+      return next();
+    } catch {
+      // access_token invalid/expired, try refresh
+    }
+  }
+
+  // 2. Try refresh
+  if (refreshToken) {
+    try {
+      const result = await refreshAccessToken(refreshToken);
+      if (result) {
+        setTokenCookies(res, result.accessToken, result.refreshToken);
+
+        const payload = await verifyAccessToken(result.accessToken);
+        req.user = {
+          sub: payload.sub as string,
+          email: payload.email as string,
+          name: payload.name as string | undefined,
+        };
+        return next();
+      }
+    } catch (error) {
+      console.error('Token refresh failed:', error);
+    }
+  }
+
+  return next(new AppError('セッションが無効または期限切れです', 401));
+}
+
+/**
+ * CSRF protection middleware (double-submit cookie pattern)
+ */
+export function csrfMiddleware(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || isPublicRoute(req.path)) {
     return next();
   }
 
-  // Check for API key in header
-  const providedKey = req.headers['x-api-key'];
+  const csrfCookie = req.cookies?.[CSRF_TOKEN_COOKIE];
+  const csrfHeader = req.headers['x-csrf-token'];
 
-  if (!providedKey) {
-    return next(new AppError('APIキーが必要です', 401));
-  }
-
-  if (providedKey !== apiKey) {
-    return next(new AppError('無効なAPIキーです', 403));
+  if (!csrfCookie || !csrfHeader || csrfCookie !== csrfHeader) {
+    return next(new AppError('無効なCSRFトークンです', 403));
   }
 
   next();
