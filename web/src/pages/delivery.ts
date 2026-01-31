@@ -1,5 +1,6 @@
 /**
  * Delivery page (delivery.html)
+ * Requires authentication (driver role or higher)
  */
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
@@ -7,8 +8,10 @@ import { getElementById, openNavigation, formatCurrency, formatDate } from '../l
 import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initTheme, toggleTheme } from '../lib/theme';
-import { initSiteTitle } from '../lib/config';
+import { initSiteTitle, APP_LABELS } from '../lib/config';
 import { initIcons } from '../lib/icons';
+import { requireAuth } from '../lib/authGuard';
+import { auth } from '../lib/auth';
 import type { Order, OrderStatus } from '../types';
 
 // State
@@ -233,15 +236,33 @@ async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<vo
 /**
  * Initialize page
  */
-function init(): void {
+async function init(): Promise<void> {
+  await requireAuth();
+
   // Initialize theme
   initTheme();
-  initSiteTitle();
+  initSiteTitle(APP_LABELS.pageDeliveryUpdate);
 
   // Theme toggle button
   const themeToggle = getElementById('themeToggle');
   if (themeToggle) {
     themeToggle.addEventListener('click', toggleTheme);
+  }
+
+  // Display current user
+  const user = auth.getUser();
+  const userDisplay = document.getElementById('userDisplay');
+  if (userDisplay && user) {
+    userDisplay.textContent = user.name || user.email;
+  }
+
+  // Logout button
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      await auth.logout();
+      window.location.href = '/login.html';
+    });
   }
 
   // Initial load

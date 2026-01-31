@@ -6,9 +6,6 @@ import type { StatusLabels, StatusColors } from '../types';
 /** API base URL - uses proxy in dev, relative path in production */
 export const API_BASE_URL = '/api';
 
-/** API Key for authentication (null = no auth required) */
-export const API_KEY: string | null = import.meta.env.VITE_API_KEY || null;
-
 /** Google Maps API Key */
 export const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 
@@ -106,11 +103,17 @@ export const APP_LABELS = {
 } as const;
 
 /**
- * Initialize site title from environment variables
+ * Initialize site title and browser tab title from environment variables
  */
-export function initSiteTitle(): void {
+export function initSiteTitle(pageTitle?: string): void {
   const siteTitleElement = document.getElementById('siteTitle');
   if (siteTitleElement) {
     siteTitleElement.textContent = `${APP_LABELS.siteTitleIcon} ${APP_LABELS.siteTitle}`;
+  }
+
+  if (pageTitle) {
+    document.title = `${pageTitle} - ${APP_LABELS.siteTitle}`;
+  } else {
+    document.title = APP_LABELS.siteTitle;
   }
 }

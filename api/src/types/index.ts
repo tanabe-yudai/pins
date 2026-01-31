@@ -124,22 +124,6 @@ export interface DatabaseConfig {
 }
 
 // ========================================
-// Express Extended Types
-// ========================================
-
-import { Request } from 'express';
-
-/** Express request with validated body */
-export interface TypedRequest<T> extends Request {
-  body: T;
-}
-
-/** Express request with params */
-export interface TypedRequestWithParams<P, T = unknown> extends Request<P> {
-  body: T;
-}
-
-// ========================================
 // Validation Types
 // ========================================
 
@@ -154,4 +138,15 @@ export const VALID_STATUSES: readonly OrderStatus[] = [
 /** Check if a string is a valid OrderStatus */
 export function isValidStatus(status: string): status is OrderStatus {
   return VALID_STATUSES.includes(status as OrderStatus);
+}
+
+// ========================================
+// Authentication Types (JWT)
+// ========================================
+
+/** User info extracted from Keycloak JWT claims */
+export interface TokenUser {
+  sub: string;
+  email: string;
+  name?: string;
 }
