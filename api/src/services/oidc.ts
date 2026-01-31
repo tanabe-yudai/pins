@@ -93,7 +93,20 @@ export function getAuthorizationUrl(
   const internalIssuerUrl = process.env.OIDC_ISSUER_URL;
 
   if (browserIssuerUrl && internalIssuerUrl) {
-    authUrl = authUrl.replace(internalIssuerUrl, browserIssuerUrl);
+    try {
+      const authUrlObj = new URL(authUrl);
+      const internalUrlObj = new URL(internalIssuerUrl);
+      const browserUrlObj = new URL(browserIssuerUrl);
+
+      // Only adjust the authorization URL if it matches the internal issuer origin
+      if (authUrlObj.origin === internalUrlObj.origin) {
+        authUrlObj.protocol = browserUrlObj.protocol;
+        authUrlObj.host = browserUrlObj.host;
+        authUrl = authUrlObj.toString();
+      }
+    } catch {
+      // If URL parsing fails, fall back to the original authUrl without modification
+    }
   }
 
   return authUrl;
