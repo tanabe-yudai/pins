@@ -72,11 +72,7 @@ export function isOIDCEnabled(): boolean {
 /**
  * Get the authorization URL for OIDC login
  */
-export function getAuthorizationUrl(
-  redirectUri: string,
-  state: string,
-  nonce: string
-): string {
+export function getAuthorizationUrl(redirectUri: string, state: string, nonce: string): string {
   if (!oidcClient) {
     throw new Error('OIDC is not initialized');
   }
