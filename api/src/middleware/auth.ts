@@ -33,17 +33,13 @@ const PUBLIC_ROUTES = [
 ];
 
 function isPublicRoute(path: string): boolean {
-  return PUBLIC_ROUTES.some((route) => path === route || path.startsWith(route + '/'));
+  return PUBLIC_ROUTES.some(route => path === route || path.startsWith(route + '/'));
 }
 
 /**
  * Set JWT tokens as HttpOnly cookies
  */
-export function setTokenCookies(
-  res: Response,
-  accessToken: string,
-  refreshToken: string
-): void {
+export function setTokenCookies(res: Response, accessToken: string, refreshToken: string): void {
   const isProduction = process.env.NODE_ENV === 'production';
   const cookieBase = {
     httpOnly: true,
@@ -124,11 +120,7 @@ export async function authMiddleware(
 /**
  * CSRF protection middleware (double-submit cookie pattern)
  */
-export function csrfMiddleware(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void {
+export function csrfMiddleware(req: Request, _res: Response, next: NextFunction): void {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || isPublicRoute(req.path)) {
     return next();
   }

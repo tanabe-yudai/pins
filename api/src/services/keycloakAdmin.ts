@@ -72,13 +72,10 @@ async function findUserByUsername(
   const baseUrl = getKeycloakBaseUrl();
   const realm = getRealmName();
 
-  const response = await axios.get<KeycloakUser[]>(
-    `${baseUrl}/admin/realms/${realm}/users`,
-    {
-      params: { username, exact: true },
-      headers: { Authorization: `Bearer ${adminToken}` },
-    }
-  );
+  const response = await axios.get<KeycloakUser[]>(`${baseUrl}/admin/realms/${realm}/users`, {
+    params: { username, exact: true },
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
 
   return response.data.length > 0 ? response.data[0] : null;
 }
@@ -86,10 +83,7 @@ async function findUserByUsername(
 /**
  * Reset a user's password and remove UPDATE_PASSWORD required action
  */
-export async function changeUserPassword(
-  username: string,
-  newPassword: string
-): Promise<void> {
+export async function changeUserPassword(username: string, newPassword: string): Promise<void> {
   const adminToken = await getAdminToken();
 
   const user = await findUserByUsername(adminToken, username);
@@ -109,7 +103,7 @@ export async function changeUserPassword(
 
   // Remove UPDATE_PASSWORD from required actions
   const updatedActions = (user.requiredActions || []).filter(
-    (action) => action !== 'UPDATE_PASSWORD'
+    action => action !== 'UPDATE_PASSWORD'
   );
   await axios.put(
     `${baseUrl}/admin/realms/${realm}/users/${user.id}`,
