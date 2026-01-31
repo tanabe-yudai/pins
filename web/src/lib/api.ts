@@ -1,7 +1,8 @@
 /**
  * API Client for Pin-Deli backend
  */
-import { API_BASE_URL, API_KEY } from './config';
+import { API_BASE_URL } from './config';
+import { auth } from './auth';
 import type {
   Order,
   OrderWithHistory,
@@ -36,15 +37,28 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     ...options.headers,
   };
 
-  if (API_KEY) {
-    (headers as Record<string, string>)['X-API-Key'] = API_KEY;
+  // Add CSRF token for state-changing requests
+  const method = options.method?.toUpperCase() || 'GET';
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    const csrfToken = auth.getCsrfToken();
+    if (csrfToken) {
+      (headers as Record<string, string>)['X-CSRF-Token'] = csrfToken;
+    }
   }
 
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       headers,
+      credentials: 'include', // Send cookies with requests
     });
+
+    // Handle 401 Unauthorized - redirect to login
+    if (response.status === 401) {
+      sessionStorage.setItem('redirectAfterLogin', window.location.href);
+      window.location.href = '/login.html';
+      throw new ApiClientError('認証が必要です', 401);
+    }
 
     if (!response.ok) {
       const errorData = (await response.json().catch(() => ({}))) as ApiError;

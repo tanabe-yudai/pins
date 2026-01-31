@@ -10,6 +10,8 @@ import { setSanitizedContent } from '../lib/sanitize';
 import { initTheme, toggleTheme } from '../lib/theme';
 import { initSiteTitle } from '../lib/config';
 import { initIcons } from '../lib/icons';
+import { requireAuth } from '../lib/authGuard';
+import { auth } from '../lib/auth';
 import type { OrderWithHistory } from '../types';
 
 // Get order ID from URL
@@ -230,10 +232,25 @@ async function handleDeleteOrder(): Promise<void> {
 /**
  * Initialize page
  */
-function init(): void {
+async function init(): Promise<void> {
   // Initialize theme
   initTheme();
   initSiteTitle();
+
+  const user = await requireAuth();
+  const userDisplay = document.getElementById('userDisplay');
+  if (userDisplay && user) {
+    userDisplay.textContent = user.name || user.email;
+  }
+
+  // Logout button
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      await auth.logout();
+      window.location.href = '/login.html';
+    });
+  }
 
   // Theme toggle button
   const themeToggle = getElementById('themeToggle');

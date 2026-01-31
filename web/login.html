@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <title>ログイン - Pin-Deli</title>
+    <link rel="stylesheet" href="/src/styles/variables.css">
+    <link rel="stylesheet" href="/src/styles/animations.css">
+    <link rel="stylesheet" href="/src/styles/components.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .auth-container {
+            max-width: 400px;
+            margin: 2rem auto;
+            padding: 2rem;
+        }
+        .auth-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .auth-header h2 {
+            margin-bottom: 0.5rem;
+        }
+        .btn-oidc {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 0.75rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+            font-size: 1rem;
+        }
+        .btn-oidc:hover {
+            background: var(--bg-tertiary);
+        }
+        .error-message {
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            padding: 0.75rem;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        .error-message.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <h1><a href="/" class="site-title" id="siteTitle">Pin-Deli</a></h1>
+            <div class="nav-links">
+                <button class="theme-toggle" id="themeToggle" aria-label="テーマ切り替え">
+                    <span class="theme-icon"></span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="auth-container card">
+            <div class="auth-header">
+                <h2>ログイン</h2>
+                <p id="loginDescription">ログインしてください</p>
+            </div>
+
+            <div id="errorMessage" class="error-message"></div>
+
+            <button type="button" class="btn-oidc" id="oidcLoginBtn">
+                外部アカウントでログイン
+            </button>
+        </div>
+    </div>
+
+    <script type="module" src="/src/pages/login.ts"></script>
+</body>
+</html>

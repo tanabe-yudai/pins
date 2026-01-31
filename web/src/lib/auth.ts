@@ -1,0 +1,166 @@
+/**
+ * Authentication State Management
+ * JWT-based authentication with CSRF double-submit cookie
+ */
+
+export interface User {
+  sub: string;
+  email: string;
+  name: string | null;
+}
+
+export interface AuthState {
+  isAuthenticated: boolean;
+  user: User | null;
+  isLoading: boolean;
+}
+
+type AuthListener = (state: AuthState) => void;
+
+/**
+ * Read CSRF token from cookie (non-HttpOnly)
+ */
+function getCsrfTokenFromCookie(): string | null {
+  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+class AuthManager {
+  private state: AuthState = {
+    isAuthenticated: false,
+    user: null,
+    isLoading: true,
+  };
+
+  private listeners: Set<AuthListener> = new Set();
+  private initialized = false;
+
+  /**
+   * Initialize authentication state from server
+   */
+  async initialize(): Promise<void> {
+    if (this.initialized) return;
+
+    try {
+      const response = await fetch('/api/auth/me', {
+        credentials: 'include',
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        this.setState({
+          isAuthenticated: true,
+          user: data.user,
+          isLoading: false,
+        });
+      } else {
+        this.setState({
+          isAuthenticated: false,
+          user: null,
+          isLoading: false,
+        });
+      }
+    } catch (error) {
+      console.error('Failed to initialize auth:', error);
+      this.setState({
+        isAuthenticated: false,
+        user: null,
+        isLoading: false,
+      });
+    }
+
+    this.initialized = true;
+  }
+
+  /**
+   * Get current authentication state
+   */
+  getState(): AuthState {
+    return { ...this.state };
+  }
+
+  /**
+   * Get CSRF token from cookie
+   */
+  getCsrfToken(): string | null {
+    return getCsrfTokenFromCookie();
+  }
+
+  /**
+   * Get current user
+   */
+  getUser(): User | null {
+    return this.state.user;
+  }
+
+  /**
+   * Check if user is authenticated
+   */
+  isAuthenticated(): boolean {
+    return this.state.isAuthenticated;
+  }
+
+  /**
+   * Logout current user
+   */
+  async logout(): Promise<void> {
+    try {
+      const csrfToken = this.getCsrfToken();
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
+      });
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+
+    this.setState({
+      isAuthenticated: false,
+      user: null,
+      isLoading: false,
+    });
+
+    this.initialized = false;
+  }
+
+  /**
+   * Check if OIDC is enabled
+   */
+  async isOidcEnabled(): Promise<boolean> {
+    try {
+      const response = await fetch('/api/auth/oidc/status', {
+        credentials: 'include',
+      });
+      const data = await response.json();
+      return data.enabled;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Start OIDC login flow
+   */
+  startOidcLogin(): void {
+    window.location.href = '/api/auth/oidc';
+  }
+
+  /**
+   * Subscribe to auth state changes
+   */
+  subscribe(listener: AuthListener): () => void {
+    this.listeners.add(listener);
+    // Immediately call with current state
+    listener(this.getState());
+    return () => this.listeners.delete(listener);
+  }
+
+  private setState(newState: Partial<AuthState>): void {
+    this.state = { ...this.state, ...newState };
+    this.listeners.forEach(listener => listener(this.getState()));
+  }
+}
+
+// Singleton instance
+export const auth = new AuthManager();
