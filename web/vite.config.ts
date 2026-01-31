@@ -2,6 +2,15 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 import eslint from 'vite-plugin-eslint';
 
+// Collect all VITE_* env vars from process.env for Docker compatibility
+// (Vite only reads .env files, not process.env, so we bridge them via define)
+const viteEnvDefines: Record<string, string> = {};
+for (const [key, value] of Object.entries(process.env)) {
+  if (key.startsWith('VITE_') && value !== undefined) {
+    viteEnvDefines[`import.meta.env.${key}`] = JSON.stringify(value);
+  }
+}
+
 export default defineConfig({
   plugins: [
     eslint({
@@ -19,7 +28,6 @@ export default defineConfig({
         delivery: resolve(__dirname, 'delivery.html'),
         detail: resolve(__dirname, 'detail.html'),
         login: resolve(__dirname, 'login.html'),
-        register: resolve(__dirname, 'register.html'),
       },
     },
   },
@@ -30,7 +38,6 @@ export default defineConfig({
       'deli.suzukiya-t.com',
       'localhost',
       '127.0.0.1',
-      // Add specific subdomains here as needed instead of wildcard
     ],
     proxy: {
       '/api': {
@@ -39,7 +46,5 @@ export default defineConfig({
       },
     },
   },
-  define: {
-    'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify(process.env.VITE_GOOGLE_MAPS_API_KEY || ''),
-  },
+  define: viteEnvDefines,
 });

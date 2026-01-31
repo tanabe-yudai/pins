@@ -167,12 +167,19 @@ async function handleFormSubmit(e: Event): Promise<void> {
     return;
   }
 
+  if (!selectedCoordinates) {
+    toast.warning('地図をクリックして配達先の位置を指定してください');
+    return;
+  }
+
+  const amountStr = getElementById<HTMLInputElement>('amount').value.trim();
+
   const formData: CreateOrderRequest = {
     customer_name: getElementById<HTMLInputElement>('customerName').value.trim() || null,
     address,
-    lat: selectedCoordinates?.lat ?? 0,
-    lng: selectedCoordinates?.lng ?? 0,
-    amount: parseInt(getElementById<HTMLInputElement>('amount').value) || null,
+    lat: selectedCoordinates.lat,
+    lng: selectedCoordinates.lng,
+    amount: amountStr !== '' ? parseInt(amountStr) : null,
     eta: getElementById<HTMLInputElement>('eta').value || null,
     note: getElementById<HTMLTextAreaElement>('note').value || null,
   };
@@ -205,7 +212,13 @@ async function handleFormSubmit(e: Event): Promise<void> {
 function setDefaultETA(): void {
   const now = new Date();
   now.setMinutes(now.getMinutes() + 30);
-  getElementById<HTMLInputElement>('eta').value = now.toISOString().slice(0, 16);
+  // Use local timezone components (toISOString() returns UTC which causes offset in JST)
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  getElementById<HTMLInputElement>('eta').value = `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
 /**
