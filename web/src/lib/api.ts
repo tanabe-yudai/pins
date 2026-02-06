@@ -1,16 +1,20 @@
 /**
  * API Client for Pin-Deli backend
+ * Transparently handles encryption/decryption of PII fields
  */
 import { API_BASE_URL } from './config';
 import { auth } from './auth';
+import { keyManager } from './keyManager';
 import type {
   Order,
   OrderWithHistory,
+  StatusHistory,
   CreateOrderRequest,
-  UpdateStatusRequest,
   GeocodeResult,
   ApiError,
+  EncryptedOrderWithHistory,
 } from '../types';
+import type { EncryptedOrderFromServer, EncryptedStatusHistoryFromServer } from './keyManager';
 
 /**
  * Custom error class for API errors
@@ -27,9 +31,6 @@ export class ApiClientError extends Error {
 
 /**
  * Make an API request
- * @param endpoint - API endpoint
- * @param options - Fetch options
- * @returns Response data
  */
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const headers: HeadersInit = {
@@ -50,7 +51,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       headers,
-      credentials: 'include', // Send cookies with requests
+      credentials: 'include',
     });
 
     // Handle 401 Unauthorized - redirect to login
@@ -76,6 +77,48 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 // ========================================
+// Decryption helpers
+// ========================================
+
+/**
+ * Decrypt an encrypted order into a plain Order
+ */
+async function decryptOrderToPlain(encrypted: EncryptedOrderFromServer): Promise<Order> {
+  const decrypted = await keyManager.decryptOrder(encrypted);
+  return {
+    id: decrypted.id,
+    customer_name: decrypted.customer_name ?? null,
+    address: decrypted.address,
+    lat: decrypted.lat,
+    lng: decrypted.lng,
+    amount: decrypted.amount ?? null,
+    eta: encrypted.eta,
+    duration: encrypted.duration,
+    status: encrypted.status as Order['status'],
+    note: encrypted.note,
+    created_at: encrypted.created_at,
+    updated_at: encrypted.updated_at,
+  };
+}
+
+/**
+ * Decrypt status history entries
+ */
+async function decryptHistoryToPlain(
+  histories: EncryptedStatusHistoryFromServer[]
+): Promise<StatusHistory[]> {
+  const decrypted = await keyManager.decryptStatusHistory(histories);
+  return decrypted.map(h => ({
+    id: h.id,
+    order_id: h.order_id,
+    status: h.status as StatusHistory['status'],
+    note: h.note,
+    received_amount: h.received_amount,
+    changed_at: h.changed_at,
+  }));
+}
+
+// ========================================
 // Orders API
 // ========================================
 
@@ -91,56 +134,97 @@ function normalizeOrder<T extends Order>(order: T): T {
 }
 
 /**
- * Get all orders
+ * Get all orders (decrypted)
  */
 export async function getOrders(): Promise<Order[]> {
-  const orders = await request<Order[]>('/orders');
-  return orders.map(normalizeOrder);
+  if (!keyManager.isUnlocked()) {
+    throw new ApiClientError('暗号鍵がアンロックされていません。再ログインしてください。', 403);
+  }
+
+  const encrypted = await request<EncryptedOrderFromServer[]>('/orders');
+  const decrypted = await Promise.all(encrypted.map(decryptOrderToPlain));
+  return decrypted.map(normalizeOrder);
 }
 
 /**
- * Get a single order by ID
- * @param id - Order ID
+ * Get a single order by ID (decrypted, with history)
  */
 export async function getOrder(id: number | string): Promise<OrderWithHistory> {
-  const order = await request<OrderWithHistory>(`/orders/${id}`);
-  return normalizeOrder(order);
+  if (!keyManager.isUnlocked()) {
+    throw new ApiClientError('暗号鍵がアンロックされていません。再ログインしてください。', 403);
+  }
+
+  const encrypted = await request<
+    EncryptedOrderWithHistory & { history: EncryptedStatusHistoryFromServer[] }
+  >(`/orders/${id}`);
+  const order = await decryptOrderToPlain(encrypted as unknown as EncryptedOrderFromServer);
+  const history = await decryptHistoryToPlain(encrypted.history);
+
+  return normalizeOrder({
+    ...order,
+    history,
+  });
 }
 
 /**
- * Create a new order
- * @param data - Order data
+ * Create a new order (encrypts PII before sending)
  */
 export async function createOrder(data: CreateOrderRequest): Promise<Order> {
-  const order = await request<Order>('/orders', {
-    method: 'POST',
-    body: JSON.stringify(data),
+  if (!keyManager.isUnlocked()) {
+    throw new ApiClientError('暗号鍵がアンロックされていません。再ログインしてください。', 403);
+  }
+
+  const encryptedPayload = await keyManager.encryptOrderFields({
+    customer_name: data.customer_name,
+    address: data.address,
+    lat: data.lat,
+    lng: data.lng,
+    amount: data.amount,
+    eta: data.eta,
+    duration: data.duration,
+    note: data.note,
   });
-  return normalizeOrder(order);
+
+  const encrypted = await request<EncryptedOrderFromServer>('/orders', {
+    method: 'POST',
+    body: JSON.stringify(encryptedPayload),
+  });
+
+  return normalizeOrder(await decryptOrderToPlain(encrypted));
 }
 
 /**
- * Update an order
- * @param id - Order ID
- * @param data - Update data
+ * Update an order (encrypts PII before sending)
  */
 export async function updateOrder(
   id: number | string,
   data: Partial<CreateOrderRequest>
 ): Promise<Order> {
-  const order = await request<Order>(`/orders/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(data),
+  if (!keyManager.isUnlocked()) {
+    throw new ApiClientError('暗号鍵がアンロックされていません。再ログインしてください。', 403);
+  }
+
+  const encryptedPayload = await keyManager.encryptOrderFields({
+    customer_name: data.customer_name,
+    address: data.address || '',
+    lat: data.lat || 0,
+    lng: data.lng || 0,
+    amount: data.amount,
+    eta: data.eta,
+    duration: data.duration,
+    note: data.note,
   });
-  return normalizeOrder(order);
+
+  const encrypted = await request<EncryptedOrderFromServer>(`/orders/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(encryptedPayload),
+  });
+
+  return normalizeOrder(await decryptOrderToPlain(encrypted));
 }
 
 /**
- * Update order status
- * @param id - Order ID
- * @param status - New status
- * @param note - Optional note
- * @param received_amount - Optional received amount for change calculation
+ * Update order status (encrypts received_amount if provided)
  */
 export async function updateOrderStatus(
   id: number | string,
@@ -148,21 +232,27 @@ export async function updateOrderStatus(
   note: string | null = null,
   received_amount: number | null = null
 ): Promise<Order> {
-  const body: UpdateStatusRequest = {
-    status: status as UpdateStatusRequest['status'],
-    note,
-    received_amount,
-  };
-  const order = await request<Order>(`/orders/${id}/status`, {
+  if (!keyManager.isUnlocked()) {
+    throw new ApiClientError('暗号鍵がアンロックされていません。再ログインしてください。', 403);
+  }
+
+  let body: Record<string, unknown> = { status, note };
+
+  if (received_amount != null) {
+    const encrypted = await keyManager.encryptReceivedAmount(received_amount);
+    body = { ...body, ...encrypted };
+  }
+
+  const result = await request<EncryptedOrderFromServer>(`/orders/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify(body),
   });
-  return normalizeOrder(order);
+
+  return normalizeOrder(await decryptOrderToPlain(result));
 }
 
 /**
  * Delete an order
- * @param id - Order ID
  */
 export function deleteOrder(id: number | string): Promise<{ message: string; id: number }> {
   return request<{ message: string; id: number }>(`/orders/${id}`, {
@@ -176,7 +266,6 @@ export function deleteOrder(id: number | string): Promise<{ message: string; id:
 
 /**
  * Geocode an address to coordinates
- * @param address - Address to geocode
  */
 export function geocode(address: string): Promise<GeocodeResult> {
   return request<GeocodeResult>('/geocode', {

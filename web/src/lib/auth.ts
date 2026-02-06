@@ -1,7 +1,10 @@
 /**
  * Authentication State Management
  * JWT-based authentication with CSRF double-submit cookie
+ * Integrates with KeyManager for TMK unlock/clear
  */
+import { keyManager } from './keyManager';
+import type { WrappedKeyResponse } from '../types';
 
 export interface User {
   sub: string;
@@ -13,6 +16,7 @@ export interface AuthState {
   isAuthenticated: boolean;
   user: User | null;
   isLoading: boolean;
+  needsKeySetup: boolean;
 }
 
 type AuthListener = (state: AuthState) => void;
@@ -30,10 +34,12 @@ class AuthManager {
     isAuthenticated: false,
     user: null,
     isLoading: true,
+    needsKeySetup: false,
   };
 
   private listeners: Set<AuthListener> = new Set();
   private initialized = false;
+  private wrappedKey: WrappedKeyResponse | null = null;
 
   /**
    * Initialize authentication state from server
@@ -48,16 +54,19 @@ class AuthManager {
 
       if (response.ok) {
         const data = await response.json();
+        this.wrappedKey = data.wrappedKey || null;
         this.setState({
           isAuthenticated: true,
           user: data.user,
           isLoading: false,
+          needsKeySetup: !data.wrappedKey,
         });
       } else {
         this.setState({
           isAuthenticated: false,
           user: null,
           isLoading: false,
+          needsKeySetup: false,
         });
       }
     } catch (error) {
@@ -66,6 +75,7 @@ class AuthManager {
         isAuthenticated: false,
         user: null,
         isLoading: false,
+        needsKeySetup: false,
       });
     }
 
@@ -101,9 +111,26 @@ class AuthManager {
   }
 
   /**
+   * Check if TMK setup is needed (first admin login)
+   */
+  needsKeySetup(): boolean {
+    return this.state.needsKeySetup;
+  }
+
+  /**
+   * Get the wrapped key data (for password change re-wrapping)
+   */
+  getWrappedKey(): WrappedKeyResponse | null {
+    return this.wrappedKey;
+  }
+
+  /**
    * Logout current user
    */
   async logout(): Promise<void> {
+    // Clear TMK from memory
+    keyManager.clear();
+
     try {
       const csrfToken = this.getCsrfToken();
       await fetch('/api/auth/logout', {
@@ -115,10 +142,12 @@ class AuthManager {
       console.error('Logout error:', error);
     }
 
+    this.wrappedKey = null;
     this.setState({
       isAuthenticated: false,
       user: null,
       isLoading: false,
+      needsKeySetup: false,
     });
 
     this.initialized = false;
@@ -126,6 +155,7 @@ class AuthManager {
 
   /**
    * Login with username and password
+   * Also handles TMK unlock if wrapped key exists
    */
   async login(username: string, password: string): Promise<User> {
     const response = await fetch('/api/auth/login', {
@@ -143,10 +173,23 @@ class AuthManager {
     }
 
     const data = await response.json();
+    this.wrappedKey = data.wrappedKey || null;
+
+    // Unlock TMK if wrapped key exists
+    if (this.wrappedKey) {
+      try {
+        await keyManager.unlockWithPassword(password, this.wrappedKey);
+      } catch (err) {
+        console.error('Failed to unlock TMK:', err);
+        // Login succeeded but key unlock failed - user may need to recover
+      }
+    }
+
     this.setState({
       isAuthenticated: true,
       user: data.user,
       isLoading: false,
+      needsKeySetup: !this.wrappedKey,
     });
     this.initialized = true;
 
@@ -155,6 +198,7 @@ class AuthManager {
 
   /**
    * Change password for users with UPDATE_PASSWORD required action
+   * Also handles TMK re-wrapping
    */
   async changePassword(
     username: string,
@@ -174,14 +218,47 @@ class AuthManager {
     }
 
     const data = await response.json();
+    this.wrappedKey = data.wrappedKey || null;
+
+    // Re-wrap TMK with new password if we have the old wrapped key
+    if (this.wrappedKey) {
+      try {
+        // First try to unlock with old password, then rewrap
+        const oldWrappedKey = this.wrappedKey;
+        const newWrappedKeyData = await keyManager.rewrapWithOldPassword(
+          currentPassword,
+          newPassword,
+          oldWrappedKey
+        );
+        // Save re-wrapped key to server
+        await keyManager.updateWrappedKeyOnServer(newWrappedKeyData);
+        this.wrappedKey = newWrappedKeyData;
+      } catch (err) {
+        console.error('Failed to re-wrap TMK:', err);
+        // Password changed but key re-wrap failed
+      }
+    }
+
     this.setState({
       isAuthenticated: true,
       user: data.user,
       isLoading: false,
+      needsKeySetup: !this.wrappedKey,
     });
     this.initialized = true;
 
     return data.user;
+  }
+
+  /**
+   * Unlock TMK for an already-authenticated session
+   * Used when page is refreshed and TMK needs to be re-unlocked
+   */
+  async unlockKeys(password: string): Promise<void> {
+    if (!this.wrappedKey) {
+      throw new Error('ラップ済みキーがありません');
+    }
+    await keyManager.unlockWithPassword(password, this.wrappedKey);
   }
 
   /**

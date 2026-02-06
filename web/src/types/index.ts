@@ -128,6 +128,63 @@ export interface OrderPopupOptions {
 }
 
 // ========================================
+// Encrypted Order Types (server-side representation)
+// ========================================
+
+/** Encrypted order from API (PII fields are Base64 ciphertext) */
+export interface EncryptedOrder {
+  id: number;
+  customer_name_encrypted: string | null;
+  address_encrypted: string;
+  lat_encrypted: string;
+  lng_encrypted: string;
+  amount_encrypted: string | null;
+  encryption_iv: string;
+  encryption_key_version: number;
+  eta: string | null;
+  duration: number | null;
+  status: OrderStatus;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Encrypted status history entry */
+export interface EncryptedStatusHistory {
+  id: number;
+  order_id: number;
+  status: OrderStatus;
+  note: string | null;
+  received_amount_encrypted: string | null;
+  encryption_iv: string | null;
+  changed_at: string;
+}
+
+/** Encrypted order with status history */
+export interface EncryptedOrderWithHistory extends EncryptedOrder {
+  history: EncryptedStatusHistory[];
+}
+
+/** Wrapped key response from server */
+export interface WrappedKeyResponse {
+  wrapped_tmk: string;
+  tmk_iv: string;
+  kek_salt: string;
+  kek_iterations: number;
+  key_version: number;
+}
+
+/** Login response with wrapped key info */
+export interface LoginResponse {
+  user: {
+    sub: string;
+    email: string;
+    name: string | null;
+  };
+  wrappedKey: WrappedKeyResponse | null;
+}
+
+// ========================================
 // Constants
 // ========================================
 
