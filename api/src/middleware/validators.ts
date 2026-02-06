@@ -160,4 +160,110 @@ export function validateGeocode(req: Request, _res: Response, next: NextFunction
   next();
 }
 
+// ========================================
+// Encrypted Order Validators
+// ========================================
+
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+=*$/;
+const MAX_ENCRYPTED_FIELD_LENGTH = 10000;
+
+/**
+ * Check if a string looks like valid Base64
+ */
+function isValidBase64(value: string): boolean {
+  return value.length <= MAX_ENCRYPTED_FIELD_LENGTH && BASE64_PATTERN.test(value);
+}
+
+/**
+ * Validate encrypted order creation request
+ * PII fields are encrypted (Base64 strings), non-PII fields validated normally
+ */
+export function validateEncryptedOrder(req: Request, _res: Response, next: NextFunction): void {
+  const {
+    address_encrypted, lat_encrypted, lng_encrypted,
+    encryption_iv, note, duration, eta,
+  } = req.body;
+
+  // Required encrypted fields
+  if (!address_encrypted || typeof address_encrypted !== 'string') {
+    return next(new AppError('暗号化された住所は必須です', 400));
+  }
+
+  if (!lat_encrypted || typeof lat_encrypted !== 'string') {
+    return next(new AppError('暗号化された緯度は必須です', 400));
+  }
+
+  if (!lng_encrypted || typeof lng_encrypted !== 'string') {
+    return next(new AppError('暗号化された経度は必須です', 400));
+  }
+
+  if (!encryption_iv || typeof encryption_iv !== 'string') {
+    return next(new AppError('暗号化IVは必須です', 400));
+  }
+
+  // Validate Base64 format for encrypted fields
+  const encryptedFields = { address_encrypted, lat_encrypted, lng_encrypted };
+  for (const [key, value] of Object.entries(encryptedFields)) {
+    if (!isValidBase64(value as string)) {
+      return next(new AppError(`${key} の形式が不正です`, 400));
+    }
+  }
+
+  // Optional encrypted fields
+  const { customer_name_encrypted, amount_encrypted } = req.body;
+  if (customer_name_encrypted && !isValidBase64(customer_name_encrypted)) {
+    return next(new AppError('customer_name_encrypted の形式が不正です', 400));
+  }
+  if (amount_encrypted && !isValidBase64(amount_encrypted)) {
+    return next(new AppError('amount_encrypted の形式が不正です', 400));
+  }
+
+  // Non-encrypted fields: validate as before
+  if (note && note.length > MAX_NOTE_LENGTH) {
+    return next(new AppError(`備考は${MAX_NOTE_LENGTH}文字以内で入力してください`, 400));
+  }
+  if (note) {
+    req.body.note = sanitizeString(note);
+  }
+
+  if (duration !== undefined && duration !== null) {
+    const durationNum = parseInt(String(duration), 10);
+    if (isNaN(durationNum) || durationNum < 0) {
+      return next(new AppError('所要時間は0以上の整数で指定してください', 400));
+    }
+  }
+
+  if (eta !== undefined && eta !== null && eta !== '') {
+    const etaDate = new Date(eta);
+    if (isNaN(etaDate.getTime())) {
+      return next(new AppError('配達予定時刻の形式が不正です', 400));
+    }
+  }
+
+  next();
+}
+
+/**
+ * Validate encrypted status update request
+ */
+export function validateEncryptedStatus(req: Request, _res: Response, next: NextFunction): void {
+  const { status, received_amount_encrypted } = req.body;
+
+  if (!status) {
+    return next(new AppError('ステータスは必須です', 400));
+  }
+
+  if (!isValidStatus(status)) {
+    return next(
+      new AppError(`ステータスは ${VALID_STATUSES.join(', ')} のいずれかを指定してください`, 400)
+    );
+  }
+
+  if (received_amount_encrypted && !isValidBase64(received_amount_encrypted)) {
+    return next(new AppError('received_amount_encrypted の形式が不正です', 400));
+  }
+
+  next();
+}
+
 export { VALID_STATUSES };

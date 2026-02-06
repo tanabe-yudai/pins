@@ -1,9 +1,10 @@
 /**
- * Authentication Routes
- * JWT-based OIDC authentication
+ * Authentication Routes - Multi-tenant
+ * JWT-based OIDC authentication with key management integration
  */
 import { Router, Request, Response, NextFunction, CookieOptions } from 'express';
 import crypto from 'crypto';
+import pool from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import {
   setTokenCookies,
@@ -20,26 +21,52 @@ import {
   passwordGrant,
 } from '../services/oidc';
 import { changeUserPassword } from '../services/keycloakAdmin';
+import { WrappedKeyRecord, WrappedKeyResponse } from '../types';
 
 const router = Router();
 
 // Temporary storage for OIDC state (in production, use Redis or DB)
-const oidcStates = new Map<string, { nonce: string; expiresAt: number }>();
+const oidcStates = new Map<string, { nonce: string; realm: string; expiresAt: number }>();
 
-// Warn if using in-memory storage in production
 if (process.env.NODE_ENV === 'production') {
   console.warn(
     '⚠️  WARNING: Using in-memory storage for OIDC state in production. ' +
-      'Authentication flows will be lost on server restart. ' +
-      'Configure Redis or a database for persistent storage in production environments.'
+      'Configure Redis or a database for persistent storage.'
   );
 }
 
-// Initialize OIDC on startup
+// Initialize OIDC on startup (lazy per-realm)
 initializeOIDC().catch(console.error);
 
 /**
+ * Fetch wrapped key for a user, returning null if not found
+ */
+async function getWrappedKey(
+  tenantId: string,
+  userSub: string
+): Promise<WrappedKeyResponse | null> {
+  const result = await pool.query<WrappedKeyRecord>(
+    `SELECT * FROM shared.wrapped_keys
+     WHERE tenant_id = $1 AND user_sub = $2
+     ORDER BY key_version DESC LIMIT 1`,
+    [tenantId, userSub]
+  );
+
+  if (result.rows.length === 0) return null;
+
+  const record = result.rows[0];
+  return {
+    wrapped_tmk: record.wrapped_tmk.toString('base64'),
+    tmk_iv: record.tmk_iv.toString('base64'),
+    kek_salt: record.kek_salt.toString('base64'),
+    kek_iterations: record.kek_iterations,
+    key_version: record.key_version,
+  };
+}
+
+/**
  * POST /auth/login - Login with username/password via Keycloak Direct Access Grant
+ * Returns wrapped TMK alongside auth tokens for client-side key derivation
  */
 router.post('/login', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -52,7 +79,9 @@ router.post('/login', async (req: Request, res: Response, next: NextFunction): P
       throw new AppError('ユーザー名とパスワードを入力してください', 400);
     }
 
-    const result = await passwordGrant(username, password);
+    // Use tenant's Keycloak realm
+    const realm = req.tenant?.keycloak_realm;
+    const result = await passwordGrant(username, password, realm);
 
     setTokenCookies(res, result.accessToken, result.refreshToken);
 
@@ -65,15 +94,21 @@ router.post('/login', async (req: Request, res: Response, next: NextFunction): P
       path: '/',
     });
 
+    // Fetch wrapped key for this user (null if first setup needed)
+    let wrappedKey: WrappedKeyResponse | null = null;
+    if (req.tenant) {
+      wrappedKey = await getWrappedKey(req.tenant.id, result.user.sub);
+    }
+
     res.json({
       success: true,
       user: result.user,
+      wrappedKey,
     });
   } catch (error) {
     if (error instanceof AppError) {
       return next(error);
     }
-    // Keycloak returns specific error descriptions for required actions
     const desc = (error as { error_description?: string }).error_description;
     if (desc === 'Account is not fully set up') {
       return next(
@@ -92,7 +127,8 @@ router.post('/login', async (req: Request, res: Response, next: NextFunction): P
 });
 
 /**
- * POST /auth/change-password - Change password for users with UPDATE_PASSWORD required action
+ * POST /auth/change-password - Change password
+ * Client should also re-wrap TMK with new password's KEK
  */
 router.post(
   '/change-password',
@@ -111,10 +147,11 @@ router.post(
         throw new AppError('新しいパスワードは8文字以上で入力してください', 400);
       }
 
-      // Verify current credentials: "Account is not fully set up" confirms correct password
+      const realm = req.tenant?.keycloak_realm;
+
+      // Verify current credentials
       try {
-        await passwordGrant(username, currentPassword);
-        // If grant succeeds, user doesn't need password change
+        await passwordGrant(username, currentPassword, realm);
         throw new AppError('パスワード変更は不要です。通常のログインをご利用ください。', 400);
       } catch (grantError) {
         if (grantError instanceof AppError) throw grantError;
@@ -124,11 +161,11 @@ router.post(
         }
       }
 
-      // Use Keycloak Admin API to change password and remove required action
-      await changeUserPassword(username, newPassword);
+      // Change password via Keycloak Admin API
+      await changeUserPassword(username, newPassword, req.tenant?.keycloak_realm);
 
       // Auto-login with new password
-      const result = await passwordGrant(username, newPassword);
+      const result = await passwordGrant(username, newPassword, realm);
 
       setTokenCookies(res, result.accessToken, result.refreshToken);
 
@@ -141,9 +178,16 @@ router.post(
         path: '/',
       });
 
+      // Return wrapped key for client-side TMK re-wrapping
+      let wrappedKey: WrappedKeyResponse | null = null;
+      if (req.tenant) {
+        wrappedKey = await getWrappedKey(req.tenant.id, result.user.sub);
+      }
+
       res.json({
         success: true,
         user: result.user,
+        wrappedKey,
       });
     } catch (error) {
       if (error instanceof AppError) {
@@ -186,12 +230,19 @@ router.get('/me', async (req: Request, res: Response, next: NextFunction): Promi
       throw new AppError('認証が必要です', 401);
     }
 
+    // Also return wrapped key info for client to check if TMK setup is needed
+    let wrappedKey: WrappedKeyResponse | null = null;
+    if (req.tenant) {
+      wrappedKey = await getWrappedKey(req.tenant.id, req.user.sub);
+    }
+
     res.json({
       user: {
         sub: req.user.sub,
         email: req.user.email,
         name: req.user.name || null,
       },
+      wrappedKey,
     });
   } catch (error) {
     next(error);
@@ -201,7 +252,7 @@ router.get('/me', async (req: Request, res: Response, next: NextFunction): Promi
 /**
  * GET /auth/oidc - Start OIDC authentication flow
  */
-router.get('/oidc', async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.get('/oidc', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!isOIDCEnabled()) {
       throw new AppError('OIDC認証は現在無効です', 400);
@@ -212,15 +263,21 @@ router.get('/oidc', async (_req: Request, res: Response, next: NextFunction): Pr
       throw new AppError('OIDC設定が不完全です', 500);
     }
 
+    const realm = req.tenant?.keycloak_realm;
+    if (!realm) {
+      throw new AppError('テナント情報が必要です', 400);
+    }
+
     const state = generateOIDCState();
     const nonce = generateOIDCState();
 
     oidcStates.set(state, {
       nonce,
+      realm,
       expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
     });
 
-    const authUrl = getAuthorizationUrl(callbackUrl, state, nonce);
+    const authUrl = await getAuthorizationUrl(realm, callbackUrl, state, nonce);
     res.redirect(authUrl);
   } catch (error) {
     next(error);
@@ -229,7 +286,6 @@ router.get('/oidc', async (_req: Request, res: Response, next: NextFunction): Pr
 
 /**
  * GET /auth/oidc/callback - Handle OIDC callback
- * Stores JWT tokens directly in cookies (no DB)
  */
 router.get(
   '/oidc/callback',
@@ -252,22 +308,25 @@ router.get(
 
       const fullCallbackUrl = new URL(req.originalUrl, `${req.protocol}://${req.get('host')}`);
 
-      const result = await handleCallback(callbackUrl, fullCallbackUrl, state, storedData.nonce);
+      const result = await handleCallback(
+        storedData.realm,
+        callbackUrl,
+        fullCallbackUrl,
+        state,
+        storedData.nonce
+      );
 
-      // Store JWT tokens in HttpOnly cookies
       setTokenCookies(res, result.accessToken, result.refreshToken);
 
-      // Set CSRF token cookie (readable by frontend)
       const csrfToken = crypto.randomBytes(32).toString('hex');
       res.cookie(CSRF_TOKEN_COOKIE, csrfToken, {
         httpOnly: false,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        maxAge: 7 * 24 * 60 * 60 * 1000,
         path: '/',
       });
 
-      // Redirect to frontend
       const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
       res.redirect(frontendUrl);
     } catch (error) {
@@ -275,6 +334,21 @@ router.get(
     }
   }
 );
+
+/**
+ * GET /auth/tenant - Get current tenant info (public, no auth required)
+ * Used by frontend to verify the subdomain maps to a valid tenant
+ */
+router.get('/tenant', (req: Request, res: Response): void => {
+  if (!req.tenant) {
+    res.status(404).json({ error: 'テナントが見つかりません' });
+    return;
+  }
+  res.json({
+    slug: req.tenant.slug,
+    display_name: req.tenant.display_name,
+  });
+});
 
 /**
  * GET /auth/oidc/status - Check if OIDC is enabled

@@ -1,6 +1,7 @@
 /**
- * Authentication Middleware
+ * Authentication Middleware - Multi-tenant
  * JWT-based authentication using HttpOnly cookies
+ * Verifies tokens against tenant-specific Keycloak realm
  */
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
@@ -26,10 +27,13 @@ declare global {
 const PUBLIC_ROUTES = [
   '/health',
   '/auth/login',
+  '/auth/register',
   '/auth/change-password',
   '/auth/oidc',
   '/auth/oidc/callback',
   '/auth/oidc/status',
+  '/auth/tenant',
+  '/keys/recover',
 ];
 
 function isPublicRoute(path: string): boolean {
@@ -61,7 +65,7 @@ export function setTokenCookies(res: Response, accessToken: string, refreshToken
 
 /**
  * Main authentication middleware
- * Validates JWT from cookie and attaches user to request
+ * Validates JWT from cookie against tenant's Keycloak realm
  */
 export async function authMiddleware(
   req: Request,
@@ -72,6 +76,11 @@ export async function authMiddleware(
     return next();
   }
 
+  // Admin routes use separate auth
+  if (req.path.startsWith('/admin')) {
+    return next();
+  }
+
   const accessToken = req.cookies?.[ACCESS_TOKEN_COOKIE];
   const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
 
@@ -79,10 +88,13 @@ export async function authMiddleware(
     return next(new AppError('認証が必要です', 401));
   }
 
+  // Get tenant's Keycloak realm (if available)
+  const realm = req.tenant?.keycloak_realm;
+
   // 1. Validate access_token
   if (accessToken) {
     try {
-      const payload = await verifyAccessToken(accessToken);
+      const payload = await verifyAccessToken(accessToken, realm);
       req.user = {
         sub: payload.sub as string,
         email: payload.email as string,
@@ -97,11 +109,11 @@ export async function authMiddleware(
   // 2. Try refresh
   if (refreshToken) {
     try {
-      const result = await refreshAccessToken(refreshToken);
+      const result = await refreshAccessToken(refreshToken, realm);
       if (result) {
         setTokenCookies(res, result.accessToken, result.refreshToken);
 
-        const payload = await verifyAccessToken(result.accessToken);
+        const payload = await verifyAccessToken(result.accessToken, realm);
         req.user = {
           sub: payload.sub as string,
           email: payload.email as string,
@@ -122,6 +134,11 @@ export async function authMiddleware(
  */
 export function csrfMiddleware(req: Request, _res: Response, next: NextFunction): void {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || isPublicRoute(req.path)) {
+    return next();
+  }
+
+  // Admin routes use Bearer token auth, no CSRF needed
+  if (req.path.startsWith('/admin')) {
     return next();
   }
 

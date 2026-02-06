@@ -1,26 +1,43 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { PoolClient } from 'pg';
-import pool from '../config/database';
+import { tenantQuery, withTenantTransaction } from '../config/tenantDb';
 import { AppError } from '../middleware/errorHandler';
-import { validateOrder, validateStatus, validateId } from '../middleware/validators';
 import {
-  Order,
-  OrderWithHistory,
-  StatusHistory,
-  CreateOrderRequest,
-  UpdateOrderRequest,
-  UpdateStatusRequest,
+  validateEncryptedOrder,
+  validateEncryptedStatus,
+  validateId,
+} from '../middleware/validators';
+import {
+  EncryptedOrder,
+  EncryptedOrderWithHistory,
+  EncryptedStatusHistory,
+  CreateEncryptedOrderRequest,
+  UpdateEncryptedOrderRequest,
+  UpdateEncryptedStatusRequest,
 } from '../types';
 
 const router = Router();
 
 /**
+ * Ensure tenant schema is available on the request
+ */
+function requireTenant(req: Request): string {
+  if (!req.tenantSchema) {
+    throw new AppError('テナント情報が必要です', 400);
+  }
+  return req.tenantSchema;
+}
+
+/**
  * GET /orders
  * Get all orders sorted by creation date (newest first)
  */
-router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const result = await pool.query<Order>('SELECT * FROM orders ORDER BY created_at DESC');
+    const schema = requireTenant(req);
+    const result = await tenantQuery<EncryptedOrder>(
+      schema,
+      'SELECT * FROM orders ORDER BY created_at DESC'
+    );
     res.json(result.rows);
   } catch (error) {
     next(error);
@@ -33,19 +50,26 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
  */
 router.get('/:id', validateId, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const schema = requireTenant(req);
     const { id } = req.params;
-    const result = await pool.query<Order>('SELECT * FROM orders WHERE id = $1', [id]);
+
+    const result = await tenantQuery<EncryptedOrder>(
+      schema,
+      'SELECT * FROM orders WHERE id = $1',
+      [id]
+    );
 
     if (result.rows.length === 0) {
       throw new AppError('案件が見つかりません', 404);
     }
 
-    const historyResult = await pool.query<StatusHistory>(
+    const historyResult = await tenantQuery<EncryptedStatusHistory>(
+      schema,
       'SELECT * FROM status_history WHERE order_id = $1 ORDER BY changed_at DESC',
       [id]
     );
 
-    const orderWithHistory: OrderWithHistory = {
+    const orderWithHistory: EncryptedOrderWithHistory = {
       ...result.rows[0],
       history: historyResult.rows,
     };
@@ -58,39 +82,54 @@ router.get('/:id', validateId, async (req: Request, res: Response, next: NextFun
 
 /**
  * POST /orders
- * Create a new order
+ * Create a new order (encrypted fields from client)
  */
-router.post('/', validateOrder, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/', validateEncryptedOrder, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { customer_name, address, lat, lng, amount, eta, duration, note } =
-      req.body as CreateOrderRequest;
+    const schema = requireTenant(req);
+    const {
+      customer_name_encrypted, address_encrypted,
+      lat_encrypted, lng_encrypted, amount_encrypted,
+      encryption_iv, encryption_key_version,
+      eta, duration, note,
+    } = req.body as CreateEncryptedOrderRequest;
 
-    const result = await pool.query<Order>(
-      `INSERT INTO orders (customer_name, address, lat, lng, amount, eta, duration, note, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')
-         RETURNING *`,
-      [
-        customer_name ?? null,
-        address,
-        lat,
-        lng,
-        amount ?? null,
-        eta ?? null,
-        duration ?? null,
-        note ?? null,
-      ]
-    );
+    const result = await withTenantTransaction<EncryptedOrder>(schema, async (client) => {
+      const orderResult = await client.query<EncryptedOrder>(
+        `INSERT INTO orders (
+          customer_name_encrypted, address_encrypted,
+          lat_encrypted, lng_encrypted, amount_encrypted,
+          encryption_iv, encryption_key_version,
+          eta, duration, note, status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending')
+        RETURNING *`,
+        [
+          customer_name_encrypted ?? null,
+          address_encrypted,
+          lat_encrypted,
+          lng_encrypted,
+          amount_encrypted ?? null,
+          encryption_iv,
+          encryption_key_version || 1,
+          eta ?? null,
+          duration ?? null,
+          note ?? null,
+        ]
+      );
 
-    const order = result.rows[0];
+      const order = orderResult.rows[0];
 
-    // Record initial status
-    await pool.query(
-      `INSERT INTO status_history (order_id, status, note)
+      // Record initial status
+      await client.query(
+        `INSERT INTO status_history (order_id, status, note)
          VALUES ($1, 'pending', 'Order created')`,
-      [order.id]
-    );
+        [order.id]
+      );
 
-    res.status(201).json(order);
+      return order;
+    });
+
+    res.status(201).json(result);
   } catch (error) {
     next(error);
   }
@@ -103,74 +142,82 @@ router.post('/', validateOrder, async (req: Request, res: Response, next: NextFu
 router.patch(
   '/:id/status',
   validateId,
-  validateStatus,
+  validateEncryptedStatus,
   async (req: Request, res: Response, next: NextFunction) => {
-    let client: PoolClient | null = null;
     try {
+      const schema = requireTenant(req);
       const { id } = req.params;
-      const { status, note, received_amount } = req.body as UpdateStatusRequest;
+      const { status, note, received_amount_encrypted, encryption_iv } =
+        req.body as UpdateEncryptedStatusRequest;
 
-      client = await pool.connect();
-      await client.query('BEGIN');
+      const result = await withTenantTransaction<EncryptedOrder>(schema, async (client) => {
+        const orderResult = await client.query<EncryptedOrder>(
+          `UPDATE orders SET status = $1, updated_at = NOW()
+           WHERE id = $2
+           RETURNING *`,
+          [status, id]
+        );
 
-      const result = await client.query<Order>(
-        `UPDATE orders SET status = $1, updated_at = NOW()
-         WHERE id = $2
-         RETURNING *`,
-        [status, id]
-      );
+        if (orderResult.rows.length === 0) {
+          throw new AppError('案件が見つかりません', 404);
+        }
 
-      if (result.rows.length === 0) {
-        await client.query('ROLLBACK');
-        throw new AppError('案件が見つかりません', 404);
-      }
+        await client.query(
+          `INSERT INTO status_history (order_id, status, note, received_amount_encrypted, encryption_iv)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [
+            id,
+            status,
+            note || `Status changed to ${status}`,
+            received_amount_encrypted ?? null,
+            encryption_iv ?? null,
+          ]
+        );
 
-      await client.query(
-        `INSERT INTO status_history (order_id, status, note, received_amount)
-         VALUES ($1, $2, $3, $4)`,
-        [id, status, note || `Status changed to ${status}`, received_amount ?? null]
-      );
+        return orderResult.rows[0];
+      });
 
-      await client.query('COMMIT');
-
-      res.json(result.rows[0]);
+      res.json(result);
     } catch (error) {
-      if (client) {
-        await client.query('ROLLBACK');
-      }
       next(error);
-    } finally {
-      if (client) {
-        client.release();
-      }
     }
   }
 );
 
 /**
  * PUT /orders/:id
- * Update order fields
+ * Update order fields (encrypted fields from client)
  */
 router.put('/:id', validateId, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const schema = requireTenant(req);
     const { id } = req.params;
-    const { customer_name, address, lat, lng, amount, eta, duration, note } =
-      req.body as UpdateOrderRequest;
+    const {
+      customer_name_encrypted, address_encrypted,
+      lat_encrypted, lng_encrypted, amount_encrypted,
+      encryption_iv, eta, duration, note,
+    } = req.body as UpdateEncryptedOrderRequest;
 
-    const result = await pool.query<Order>(
+    const result = await tenantQuery<EncryptedOrder>(
+      schema,
       `UPDATE orders
-         SET customer_name = COALESCE($1, customer_name),
-             address = COALESCE($2, address),
-             lat = COALESCE($3, lat),
-             lng = COALESCE($4, lng),
-             amount = COALESCE($5, amount),
-             eta = COALESCE($6, eta),
-             duration = COALESCE($7, duration),
-             note = COALESCE($8, note),
-             updated_at = NOW()
-         WHERE id = $9
-         RETURNING *`,
-      [customer_name, address, lat, lng, amount, eta, duration, note, id]
+       SET customer_name_encrypted = COALESCE($1, customer_name_encrypted),
+           address_encrypted = COALESCE($2, address_encrypted),
+           lat_encrypted = COALESCE($3, lat_encrypted),
+           lng_encrypted = COALESCE($4, lng_encrypted),
+           amount_encrypted = COALESCE($5, amount_encrypted),
+           encryption_iv = COALESCE($6, encryption_iv),
+           eta = COALESCE($7, eta),
+           duration = COALESCE($8, duration),
+           note = COALESCE($9, note),
+           updated_at = NOW()
+       WHERE id = $10
+       RETURNING *`,
+      [
+        customer_name_encrypted, address_encrypted,
+        lat_encrypted, lng_encrypted, amount_encrypted,
+        encryption_iv, eta, duration, note, id,
+      ]
     );
 
     if (result.rows.length === 0) {
@@ -189,10 +236,14 @@ router.put('/:id', validateId, async (req: Request, res: Response, next: NextFun
  */
 router.delete('/:id', validateId, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const schema = requireTenant(req);
     const { id } = req.params;
 
-    // Foreign key constraint with ON DELETE CASCADE will handle status_history deletion
-    const result = await pool.query<Order>('DELETE FROM orders WHERE id = $1 RETURNING *', [id]);
+    const result = await tenantQuery<EncryptedOrder>(
+      schema,
+      'DELETE FROM orders WHERE id = $1 RETURNING *',
+      [id]
+    );
 
     if (result.rows.length === 0) {
       throw new AppError('案件が見つかりません', 404);
