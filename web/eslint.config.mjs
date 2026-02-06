@@ -33,6 +33,9 @@ export default [
         confirm: 'readonly',
         alert: 'readonly',
         prompt: 'readonly',
+        crypto: 'readonly',
+        atob: 'readonly',
+        btoa: 'readonly',
       },
     },
     plugins: {

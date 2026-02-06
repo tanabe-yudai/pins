@@ -28,6 +28,10 @@ export default defineConfig({
         delivery: resolve(__dirname, 'delivery.html'),
         detail: resolve(__dirname, 'detail.html'),
         login: resolve(__dirname, 'login.html'),
+        admin: resolve(__dirname, 'admin.html'),
+        invite: resolve(__dirname, 'invite.html'),
+        recover: resolve(__dirname, 'recover.html'),
+        notFound: resolve(__dirname, '404.html'),
       },
     },
   },
@@ -38,11 +42,12 @@ export default defineConfig({
       'deli.suzukiya-t.com',
       'localhost',
       '127.0.0.1',
+      '.localhost', // Wildcard subdomains for multi-tenant dev
     ],
     proxy: {
       '/api': {
         target: 'http://api:3001',
-        changeOrigin: true,
+        changeOrigin: false,
       },
     },
   },

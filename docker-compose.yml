@@ -8,7 +8,8 @@ services:
       POSTGRES_DB: ${DB_NAME:-pindeli}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./db/init-keycloak-db.sh:/docker-entrypoint-initdb.d/00-init-keycloak-db.sh
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql
     ports:
       - "5432:5432"
     healthcheck:
@@ -29,10 +30,13 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_NAME: ${DB_NAME:-pindeli}
       PORT: 3001
-      # Override OIDC_ISSUER_URL for container-to-container communication
-      OIDC_ISSUER_URL: http://keycloak:8080/realms/suzukiya
-      # Browser-accessible URL for OIDC redirects
-      OIDC_BROWSER_ISSUER_URL: http://localhost:8080/realms/suzukiya
+      # Multi-tenant settings
+      BASE_DOMAIN: ${BASE_DOMAIN:-localhost}
+      SAAS_ADMIN_SECRET: ${SAAS_ADMIN_SECRET:-dev-admin-secret}
+      # Keycloak (internal, container-to-container)
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      # Browser-accessible Keycloak URL
+      KEYCLOAK_BROWSER_BASE_URL: http://localhost:8080
     ports:
       - "3001:3001"
     depends_on:
@@ -42,6 +46,7 @@ services:
       - ./api/src:/app/src
       - ./api/package.json:/app/package.json
       - ./api/tsconfig.json:/app/tsconfig.json
+      - ./db:/app/db
       - api_node_modules:/app/node_modules
       - /app/dist
     command: sh -c "npm install && npm run dev:watch"
@@ -59,15 +64,7 @@ services:
     depends_on:
       - api
     volumes:
-      - ./web/src:/app/src
-      - ./web/index.html:/app/index.html
-      - ./web/orders.html:/app/orders.html
-      - ./web/delivery.html:/app/delivery.html
-      - ./web/detail.html:/app/detail.html
-      - ./web/login.html:/app/login.html
-      - ./web/style.css:/app/style.css
-      - ./web/vite.config.ts:/app/vite.config.ts
-      - ./web/package.json:/app/package.json
+      - ./web:/app
       - web_node_modules:/app/node_modules
     command: sh -c "npm install && npm run dev"
 
@@ -78,7 +75,7 @@ services:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-pindeli}
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: ${DB_USER:-postgres}
       KC_DB_PASSWORD: ${DB_PASSWORD:-postgres}
     command: start-dev

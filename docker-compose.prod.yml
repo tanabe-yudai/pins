@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # Reverse proxy with automatic SSL
   nginx-proxy:
@@ -41,14 +39,41 @@ services:
       POSTGRES_DB: ${DB_NAME}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./db/init-keycloak-db.sh:/docker-entrypoint-initdb.d/00-init-keycloak-db.sh
       - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql
       - ./db/migrations/001_add_customer_name.sql:/docker-entrypoint-initdb.d/02-add_customer_name.sql
       - ./db/migrations/002_add_received_amount.sql:/docker-entrypoint-initdb.d/03-add_received_amount.sql
+      - ./db/migrations/003_shared_schema.sql:/docker-entrypoint-initdb.d/04-shared_schema.sql
+      - ./db/migrations/004_migrate_existing_data.sql:/docker-entrypoint-initdb.d/05-migrate_existing_data.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: pindeli-keycloak
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: ${DB_USER}
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+      KC_HOSTNAME: keycloak.${DOMAIN}
+      KC_PROXY_HEADERS: xforwarded
+      VIRTUAL_HOST: keycloak.${DOMAIN}
+      VIRTUAL_PORT: 8080
+      LETSENCRYPT_HOST: keycloak.${DOMAIN}
+      LETSENCRYPT_EMAIL: ${SSL_EMAIL}
+    command: start --hostname-strict=false --http-enabled=true
+    expose:
+      - "8080"
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   api:
@@ -64,8 +89,19 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
       PORT: 3001
-      API_KEY: ${API_KEY:-}
-      VIRTUAL_HOST: ${DOMAIN}
+      # Multi-tenant settings
+      BASE_DOMAIN: ${DOMAIN}
+      SAAS_ADMIN_SECRET: ${SAAS_ADMIN_SECRET}
+      # Keycloak (internal, container-to-container)
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      # Browser-accessible Keycloak URL
+      KEYCLOAK_BROWSER_BASE_URL: https://keycloak.${DOMAIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # OIDC
+      OIDC_ENABLED: ${OIDC_ENABLED:-true}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-pindeli-app}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      VIRTUAL_HOST: "*.${DOMAIN}"
       VIRTUAL_PATH: /api/
       VIRTUAL_PORT: 3001
     expose:
@@ -73,6 +109,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - ./db:/app/db:ro
     restart: unless-stopped
 
   web:
@@ -80,13 +118,12 @@ services:
       context: ./web
       dockerfile: Dockerfile
       secrets:
-        - VITE_API_KEY
         - VITE_GOOGLE_MAPS_API_KEY
         - VITE_SITE_TITLE
         - VITE_SITE_TITLE_ICON
     container_name: pindeli-web
     environment:
-      VIRTUAL_HOST: ${DOMAIN}
+      VIRTUAL_HOST: "*.${DOMAIN}"
       VIRTUAL_PATH: /
       VIRTUAL_PORT: 80
       LETSENCRYPT_HOST: ${DOMAIN}
@@ -98,8 +135,6 @@ services:
     restart: unless-stopped
 
 secrets:
-  VITE_API_KEY:
-    environment: VITE_API_KEY
   VITE_GOOGLE_MAPS_API_KEY:
     environment: VITE_GOOGLE_MAPS_API_KEY
   VITE_SITE_TITLE:
