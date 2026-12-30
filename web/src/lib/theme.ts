@@ -73,27 +73,6 @@ export function toggleTheme(): void {
   const effectiveTheme = getEffectiveTheme(currentTheme);
   const newTheme: Theme = effectiveTheme === 'dark' ? 'light' : 'dark';
 
-  setTheme(newTheme);
-}
-
-/**
- * Set specific theme
- */
-export function setTheme(theme: Theme): void {
-  saveTheme(theme);
-  applyTheme(theme);
-}
-
-/**
- * Get current theme
- */
-export function getCurrentTheme(): Theme {
-  return getStoredTheme();
-}
-
-/**
- * Get effective theme (resolved from 'system')
- */
-export function getCurrentEffectiveTheme(): 'light' | 'dark' {
-  return getEffectiveTheme(getStoredTheme());
+  saveTheme(newTheme);
+  applyTheme(newTheme);
 }

@@ -9,15 +9,14 @@
     "preview": "vite preview",
     "lint": "eslint 'src/**/*.ts'",
     "lint:fix": "eslint 'src/**/*.ts' --fix",
-    "format": "prettier --write 'src/**/*.ts'",
+    "format": "prettier --write 'src/**/*.{ts,css}'",
     "type-check": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "dompurify": "^3.0.6",
-    "lucide": "^0.562.0"
+    "dompurify": "^3.0.6"
   },
   "devDependencies": {
     "@types/dompurify": "^3.0.5",

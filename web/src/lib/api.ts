@@ -2,13 +2,13 @@
  * API Client for Pin-Deli backend
  */
 import { API_BASE_URL } from './config';
-import { auth } from './auth';
+import { getCsrfToken } from './auth';
+import { redirectToLogin } from './authGuard';
 import type {
   Order,
   OrderWithHistory,
   CreateOrderRequest,
   UpdateStatusRequest,
-  GeocodeResult,
   ApiError,
 } from '../types';
 
@@ -40,7 +40,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   // Add CSRF token for state-changing requests
   const method = options.method?.toUpperCase() || 'GET';
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-    const csrfToken = auth.getCsrfToken();
+    const csrfToken = getCsrfToken();
     if (csrfToken) {
       (headers as Record<string, string>)['X-CSRF-Token'] = csrfToken;
     }
@@ -55,8 +55,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
     // Handle 401 Unauthorized - redirect to login
     if (response.status === 401) {
-      sessionStorage.setItem('redirectAfterLogin', window.location.href);
-      window.location.href = '/login.html';
+      redirectToLogin();
       throw new ApiClientError('認証が必要です', 401);
     }
 
@@ -120,42 +119,17 @@ export async function createOrder(data: CreateOrderRequest): Promise<Order> {
 }
 
 /**
- * Update an order
- * @param id - Order ID
- * @param data - Update data
- */
-export async function updateOrder(
-  id: number | string,
-  data: Partial<CreateOrderRequest>
-): Promise<Order> {
-  const order = await request<Order>(`/orders/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(data),
-  });
-  return normalizeOrder(order);
-}
-
-/**
  * Update order status
  * @param id - Order ID
- * @param status - New status
- * @param note - Optional note
- * @param received_amount - Optional received amount for change calculation
+ * @param change - New status, with optional note and received amount
  */
 export async function updateOrderStatus(
   id: number | string,
-  status: string,
-  note: string | null = null,
-  received_amount: number | null = null
+  change: UpdateStatusRequest
 ): Promise<Order> {
-  const body: UpdateStatusRequest = {
-    status: status as UpdateStatusRequest['status'],
-    note,
-    received_amount,
-  };
   const order = await request<Order>(`/orders/${id}/status`, {
     method: 'PATCH',
-    body: JSON.stringify(body),
+    body: JSON.stringify(change),
   });
   return normalizeOrder(order);
 }
@@ -168,30 +142,4 @@ export function deleteOrder(id: number | string): Promise<{ message: string; id:
   return request<{ message: string; id: number }>(`/orders/${id}`, {
     method: 'DELETE',
   });
-}
-
-// ========================================
-// Geocoding API
-// ========================================
-
-/**
- * Geocode an address to coordinates
- * @param address - Address to geocode
- */
-export function geocode(address: string): Promise<GeocodeResult> {
-  return request<GeocodeResult>('/geocode', {
-    method: 'POST',
-    body: JSON.stringify({ address }),
-  });
-}
-
-// ========================================
-// Health API
-// ========================================
-
-/**
- * Check API health
- */
-export function health(): Promise<{ status: string }> {
-  return request<{ status: string }>('/health');
 }

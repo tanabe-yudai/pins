@@ -2,8 +2,8 @@
  * Login Page Handler
  * Handles both login and password change flows
  */
-import { auth } from '../lib/auth';
-import { redirectAfterLogin, checkAuth } from '../lib/authGuard';
+import { auth, AuthError } from '../lib/auth';
+import { redirectAfterLogin } from '../lib/authGuard';
 import { initTheme, toggleTheme } from '../lib/theme';
 import { initSiteTitle } from '../lib/config';
 
@@ -21,9 +21,8 @@ async function init(): Promise<void> {
   }
 
   // If already logged in, redirect
-  const user = await checkAuth();
-  if (user) {
-    redirectAfterLogin('/');
+  if (await auth.loadUser()) {
+    redirectAfterLogin();
     return;
   }
 
@@ -98,16 +97,14 @@ async function handleLogin(e: Event): Promise<void> {
 
   try {
     await auth.login(username, password);
-    redirectAfterLogin('/');
+    redirectAfterLogin();
   } catch (error) {
-    const err = error as Error & { code?: string };
-
-    if (err.code === 'PASSWORD_CHANGE_REQUIRED') {
+    if (error instanceof AuthError && error.code === 'PASSWORD_CHANGE_REQUIRED') {
       pendingUsername = username;
       pendingPassword = password;
       showChangePasswordForm();
     } else {
-      showError(err.message);
+      showError((error as Error).message);
     }
 
     loginBtn.disabled = false;
@@ -143,7 +140,7 @@ async function handleChangePassword(e: Event): Promise<void> {
 
   try {
     await auth.changePassword(pendingUsername, pendingPassword, newPassword);
-    redirectAfterLogin('/');
+    redirectAfterLogin();
   } catch (error) {
     showError((error as Error).message);
     changePasswordBtn.disabled = false;
