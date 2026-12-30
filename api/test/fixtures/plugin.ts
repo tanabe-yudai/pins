@@ -1,6 +1,6 @@
 /**
  * Plugin that keeps two stores in schemas of their own, and lets a guest in without an
- * invitation. The X-Store header chooses the store.
+ * invitation. The X-Store header chooses the store. Also replaces the geocoding.
  */
 import { Router } from 'express';
 import { PluginFactory } from '../../src/plugin';
@@ -9,6 +9,10 @@ const createPlugin: PluginFactory = core => {
   const routes = Router();
   routes.get('/whoami', (req, res) => {
     res.json({ email: req.user?.email });
+  });
+
+  routes.post('/geocode', (_req, res) => {
+    res.json({ lat: 1, lng: 2, displayName: 'plugin' });
   });
 
   return {
