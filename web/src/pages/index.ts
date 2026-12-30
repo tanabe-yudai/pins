@@ -5,6 +5,7 @@ import {
   initMap,
   createOrderMarker,
   createOrderInfoWindow,
+  createTextInfoWindow,
   reverseGeocode,
   getCurrentPosition,
 } from '../lib/googleMap';
@@ -87,9 +88,7 @@ async function handleMapClick(event: google.maps.MapMouseEvent): Promise<void> {
   tempMarker.setTitle(address);
 
   // Show info window
-  const infoWindow = new google.maps.InfoWindow({
-    content: address,
-  });
+  const infoWindow = createTextInfoWindow(address);
   infoWindow.open(map, tempMarker);
 
   toast.success('地図から住所を設定しました');

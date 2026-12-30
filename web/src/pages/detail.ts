@@ -1,7 +1,7 @@
 /**
  * Detail page (detail.html)
  */
-import { initMap, createOrderMarker } from '../lib/googleMap';
+import { initMap, createOrderMarker, createTextInfoWindow } from '../lib/googleMap';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { confirmAndDeleteOrder } from '../lib/orders';
@@ -138,9 +138,7 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
       const map = await initMap('map', { center: { lat: order.lat, lng: order.lng }, zoom: 15 });
       const marker = createOrderMarker(order, map, { radius: 12 });
 
-      const infoWindow = new google.maps.InfoWindow({
-        content: order.address,
-      });
+      const infoWindow = createTextInfoWindow(order.address);
       infoWindow.open(map, marker);
     } catch (error) {
       console.error('Error initializing map:', error);

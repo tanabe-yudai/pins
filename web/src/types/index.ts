@@ -108,5 +108,6 @@ export interface OrderMarkerOptions {
 
 /** Popup options for order */
 export interface OrderPopupOptions {
-  showDetailButton?: boolean;
+  /** Shows a button to the detail page when set */
+  onDetailClick?: () => void;
 }

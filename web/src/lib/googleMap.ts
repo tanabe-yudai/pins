@@ -8,6 +8,7 @@ import {
   STATUS_LABELS,
   GOOGLE_MAPS_API_KEY,
 } from './config';
+import { setSanitizedContent } from './sanitize';
 import { formatCurrency } from './utils';
 import type { Order, MapInitOptions, OrderMarkerOptions, OrderPopupOptions } from '../types';
 
@@ -116,11 +117,12 @@ export function createOrderMarker(
 }
 
 /**
- * Create info window HTML content for an order
+ * Create info window content for an order
+ * (InfoWindow renders strings as HTML, so user input must be sanitized first)
  * @param order - Order object
  * @param options - Popup options
  */
-export function createOrderInfoWindow(order: Order, options: OrderPopupOptions = {}): string {
+export function createOrderInfoWindow(order: Order, options: OrderPopupOptions = {}): HTMLElement {
   const status = STATUS_LABELS[order.status] || order.status;
   const amount = formatCurrency(order.amount);
 
@@ -136,9 +138,9 @@ export function createOrderInfoWindow(order: Order, options: OrderPopupOptions =
     html += `<div style="margin-bottom: 8px; font-size: 15px;"><strong style="color: #000000 !important;">金額:</strong> <span style="color: #006600 !important; font-weight: 800;">${amount}</span></div>`;
   }
 
-  if (options.showDetailButton) {
+  if (options.onDetailClick) {
     html += `
-      <button class="popup-detail-btn" data-order-id="${order.id}"
+      <button class="popup-detail-btn"
         style="margin-top: 12px; padding: 10px 16px; background: #0066cc !important; color: #ffffff !important; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 700; width: 100%;">
         詳細を見る
       </button>
@@ -147,7 +149,21 @@ export function createOrderInfoWindow(order: Order, options: OrderPopupOptions =
 
   html += '</div>';
 
-  return html;
+  const content = document.createElement('div');
+  setSanitizedContent(content, html);
+  if (options.onDetailClick) {
+    content.querySelector('.popup-detail-btn')?.addEventListener('click', options.onDetailClick);
+  }
+  return content;
+}
+
+/**
+ * Create an info window that shows plain text
+ */
+export function createTextInfoWindow(text: string): google.maps.InfoWindow {
+  const content = document.createElement('div');
+  content.textContent = text;
+  return new google.maps.InfoWindow({ content });
 }
 
 /**

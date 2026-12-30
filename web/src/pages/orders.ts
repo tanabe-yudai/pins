@@ -118,24 +118,13 @@ function displayMap(): void {
     const marker = createOrderMarker(order, map);
 
     const infoWindow = new google.maps.InfoWindow({
-      content: createOrderInfoWindow(order, { showDetailButton: true }),
+      content: createOrderInfoWindow(order, {
+        onDetailClick: () => goToDetail(String(order.id)),
+      }),
     });
 
     marker.addListener('click', () => {
       infoWindow.open(map, marker);
-
-      // Add event listener to detail button in info window
-      setTimeout(() => {
-        const detailBtn = document.querySelector('.popup-detail-btn');
-        if (detailBtn) {
-          detailBtn.addEventListener('click', () => {
-            const orderId = detailBtn.getAttribute('data-order-id');
-            if (orderId) {
-              goToDetail(orderId);
-            }
-          });
-        }
-      }, 100);
     });
 
     markers.push(marker);
