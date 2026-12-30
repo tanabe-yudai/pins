@@ -10,7 +10,9 @@ import { RequestHandler, Router } from 'express';
 import db, { runInSchema, withTransaction } from './config/database';
 import { env } from './config/env';
 import { AppError } from './middleware/errorHandler';
+import delivery from './plugins/delivery';
 import nominatim from './plugins/nominatim';
+import visits from './plugins/visits';
 import { createInvitation } from './repositories/invitations';
 import { User } from './types';
 import { asyncHandler } from './utils/asyncHandler';
@@ -27,7 +29,18 @@ const core = {
 /** What the app offers to a plugin */
 export type Core = typeof core;
 
+/** What the pins of a store are for, such as deliveries */
+export interface UseCase {
+  /** Stored in the database, so it must never change */
+  id: string;
+  /** Statuses that a pin can have. New pins get the first one */
+  statuses: readonly string[];
+}
+
 export interface Plugin {
+  /** Each store has one of these. The pages need its counterpart (see web/src/lib/plugin.ts) */
+  useCases?: UseCase[];
+
   /**
    * Routes under /api for logged-in users. They do not belong to a store.
    * POST /geocode replaces the one that comes with the app.
@@ -60,6 +73,13 @@ function loadPlugin(path: string): PluginFactory {
  * Those that come with the app are last, so that others can replace them.
  * A plugin that fails to load stops the server.
  */
-export const plugins: Plugin[] = [...env.pluginPaths.map(loadPlugin), nominatim].map(create =>
-  create(core)
-);
+export const plugins: Plugin[] = [
+  ...env.pluginPaths.map(loadPlugin),
+  delivery,
+  visits,
+  nominatim,
+].map(create => create(core));
+
+/** Get a use case by its ID */
+export const getUseCase = (id: string): UseCase | undefined =>
+  plugins.flatMap(plugin => plugin.useCases ?? []).find(useCase => useCase.id === id);

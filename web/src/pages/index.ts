@@ -3,83 +3,69 @@
  */
 import {
   initMap,
-  createOrderMarker,
-  createOrderInfoWindow,
-  createTextInfoWindow,
+  createPinMarker,
+  createPinPopup,
+  createTextPopup,
+  getMapProvider,
   reverseGeocode,
   getCurrentPosition,
-} from '../lib/googleMap';
+} from '../lib/map';
+import type { MapMarker, MapView } from '../lib/plugin';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
-import { APP_LABELS } from '../lib/config';
+import { loadListedPins } from '../lib/pins';
 import { initPage } from '../lib/page';
-import type { Order, CreateOrderRequest } from '../types';
+import { setSanitizedContent } from '../lib/sanitize';
+import { getUseCase } from '../lib/useCase';
+import type { Coordinate, PlaceContents } from '../types';
 
 // State
-let map: google.maps.Map;
-let markers: google.maps.Marker[] = [];
-let tempMarker: google.maps.Marker | null = null;
-let currentLocationMarker: google.maps.Marker | null = null;
-let selectedCoordinates: { lat: number; lng: number } | null = null;
+let map: MapView;
+let markers: MapMarker[] = [];
+let tempMarker: MapMarker | null = null;
+let currentLocationMarker: MapMarker | null = null;
+let selectedCoordinates: Coordinate | null = null;
 
 /**
- * Load existing orders on map
+ * Load existing pins on map
  */
-async function loadOrders(): Promise<void> {
+async function loadPins(): Promise<void> {
   try {
-    const orders = await api.getOrders();
+    const pins = await loadListedPins();
 
     // Clear existing markers
-    markers.forEach(marker => marker.setMap(null));
+    markers.forEach(marker => marker.remove());
     markers = [];
 
-    // Add markers for each order
-    orders.forEach((order: Order) => {
-      const marker = createOrderMarker(order, map, { radius: 8 });
-      const infoWindow = new google.maps.InfoWindow({
-        content: createOrderInfoWindow(order),
-      });
-
-      marker.addListener('click', () => {
-        infoWindow.open(map, marker);
-      });
-
+    // Add markers for each pin
+    pins.forEach(pin => {
+      const marker = createPinMarker(pin, map, { radius: 8 });
+      marker.addPopup(createPinPopup(pin), 'on-click');
       markers.push(marker);
     });
   } catch (error) {
-    console.error('Error loading orders:', error);
-    toast.error('案件の読み込みに失敗しました');
+    console.error('Error loading pins:', error);
+    toast.error(`${getUseCase().words.item}の読み込みに失敗しました`);
   }
 }
 
 /**
  * Handle map click to set address
  */
-async function handleMapClick(event: google.maps.MapMouseEvent): Promise<void> {
-  if (!event.latLng) return;
-
-  const lat = event.latLng.lat();
-  const lng = event.latLng.lng();
-
-  // Store coordinates
-  selectedCoordinates = { lat, lng };
+async function handleMapClick(position: Coordinate): Promise<void> {
+  selectedCoordinates = position;
 
   // Remove previous temporary marker if exists
   if (tempMarker) {
-    tempMarker.setMap(null);
+    tempMarker.remove();
   }
 
   // Add temporary marker
-  tempMarker = new google.maps.Marker({
-    position: { lat, lng },
-    map,
-    title: '住所を取得中...',
-    animation: google.maps.Animation.DROP,
-  });
+  tempMarker = map.addMarker({ position, title: '住所を取得中...' });
 
   // Reverse geocode to get address
-  const address = await reverseGeocode(lat, lng);
+  const address = await reverseGeocode(position);
 
   // Update form with address
   getElementById<HTMLInputElement>('address').value = address;
@@ -87,9 +73,8 @@ async function handleMapClick(event: google.maps.MapMouseEvent): Promise<void> {
   // Update marker title
   tempMarker.setTitle(address);
 
-  // Show info window
-  const infoWindow = createTextInfoWindow(address);
-  infoWindow.open(map, tempMarker);
+  // Show the address on the map
+  tempMarker.addPopup(createTextPopup(address), 'now');
 
   toast.success('地図から住所を設定しました');
 }
@@ -105,26 +90,17 @@ async function handleGetCurrentLocation(): Promise<void> {
 
     // Remove previous current location marker if exists
     if (currentLocationMarker) {
-      currentLocationMarker.setMap(null);
+      currentLocationMarker.remove();
     }
 
     // Center map on current location
-    map.setCenter({ lat: position.lat, lng: position.lng });
-    map.setZoom(18);
+    map.moveTo(position, 18);
 
     // Add marker for current location
-    currentLocationMarker = new google.maps.Marker({
-      position: { lat: position.lat, lng: position.lng },
-      map,
+    currentLocationMarker = map.addMarker({
+      position,
       title: '現在地',
-      icon: {
-        path: google.maps.SymbolPath.CIRCLE,
-        fillColor: '#4285F4',
-        fillOpacity: 1,
-        strokeColor: '#ffffff',
-        strokeWeight: 2,
-        scale: 8,
-      },
+      dot: { color: '#4285F4', radius: 8, opacity: 1 },
     });
 
     toast.success('現在地を取得しました');
@@ -155,6 +131,7 @@ async function handleGetCurrentLocation(): Promise<void> {
  */
 async function handleFormSubmit(e: Event): Promise<void> {
   e.preventDefault();
+  const { form, words } = getUseCase();
 
   const address = getElementById<HTMLInputElement>('address').value.trim();
 
@@ -164,68 +141,53 @@ async function handleFormSubmit(e: Event): Promise<void> {
   }
 
   if (!selectedCoordinates) {
-    toast.warning('地図をクリックして配達先の位置を指定してください');
+    toast.warning(`地図をクリックして${words.place}の位置を指定してください`);
     return;
   }
 
-  const amountStr = getElementById<HTMLInputElement>('amount').value.trim();
-
-  const formData: CreateOrderRequest = {
+  const contents: PlaceContents = {
     customer_name: getElementById<HTMLInputElement>('customerName').value.trim() || null,
     address,
-    lat: selectedCoordinates.lat,
-    lng: selectedCoordinates.lng,
-    amount: amountStr !== '' ? parseInt(amountStr) : null,
-    eta: getElementById<HTMLInputElement>('eta').value || null,
+    ...selectedCoordinates,
+    ...form?.read(),
     note: getElementById<HTMLTextAreaElement>('note').value || null,
   };
 
   try {
-    await api.createOrder(formData);
-    toast.success('案件を登録しました');
+    await api.createPin(contents);
+    toast.success(`${words.item}を登録しました`);
     getElementById<HTMLFormElement>('orderForm').reset();
-    setDefaultETA();
+    form?.reset();
 
     // Clear selected coordinates
     selectedCoordinates = null;
 
     // Remove temporary marker
     if (tempMarker) {
-      tempMarker.setMap(null);
+      tempMarker.remove();
       tempMarker = null;
     }
 
-    loadOrders();
+    loadPins();
   } catch (error) {
-    console.error('Error creating order:', error);
-    toast.error('案件の登録に失敗しました');
+    console.error('Error creating pin:', error);
+    toast.error(`${words.item}の登録に失敗しました`);
   }
-}
-
-/**
- * Set default ETA to 30 minutes from now
- */
-function setDefaultETA(): void {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() + 30);
-  // Use local timezone components (toISOString() returns UTC which causes offset in JST)
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  getElementById<HTMLInputElement>('eta').value = `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
 /**
  * Initialize page
  */
 async function init(): Promise<void> {
-  await initPage(APP_LABELS.pageMapRegister);
+  await initPage(useCase => useCase.titles.register);
+  const { words, form } = getUseCase();
+  getElementById('heading').textContent = `${words.place}登録`;
+  getElementById('personLabel').textContent = words.person;
+  setSanitizedContent(getElementById('useCaseFields'), form?.html ?? '');
 
   try {
     // Try to get current location for initial map center
-    let initialCenter: { lat: number; lng: number } | undefined;
+    let initialCenter: Coordinate | undefined;
     try {
       initialCenter = await getCurrentPosition();
     } catch {
@@ -238,7 +200,7 @@ async function init(): Promise<void> {
 
     // Event listeners
     getElementById('orderForm').addEventListener('submit', handleFormSubmit);
-    map.addListener('click', handleMapClick);
+    map.onClick(handleMapClick);
 
     // Add current location button
     const locationButton = document.createElement('button');
@@ -258,14 +220,14 @@ async function init(): Promise<void> {
     locationButton.addEventListener('click', handleGetCurrentLocation);
 
     // Add button to map
-    map.controls[google.maps.ControlPosition.TOP_RIGHT].push(locationButton);
+    map.addButton(locationButton);
 
     // Initial setup
-    setDefaultETA();
-    loadOrders();
+    form?.reset();
+    loadPins();
   } catch (error) {
     console.error('Error initializing map:', error);
-    toast.error('地図の初期化に失敗しました。Google Maps APIキーを確認してください。');
+    toast.error(`地図の初期化に失敗しました。${getMapProvider().errorHint ?? ''}`);
   }
 }
 

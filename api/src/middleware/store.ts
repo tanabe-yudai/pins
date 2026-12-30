@@ -4,8 +4,8 @@
  */
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from './errorHandler';
-import { plugins } from '../plugin';
-import { findKeyId } from '../repositories/store';
+import { getUseCase, plugins, UseCase } from '../plugin';
+import { findStore, Store } from '../repositories/store';
 import { getRole } from '../services/access';
 import { Role } from '../types';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -13,6 +13,9 @@ import { asyncHandler } from '../utils/asyncHandler';
 declare module 'express-serve-static-core' {
   interface Request {
     role?: Role;
+    store?: Store;
+    /** What the pins of the store are for */
+    useCase?: UseCase;
   }
 }
 
@@ -26,10 +29,21 @@ const roleMiddleware = asyncHandler(async (req, _res, next) => {
   next();
 });
 
+/** Loads the settings of the store */
+const loadStore = asyncHandler(async (req, _res, next) => {
+  req.store = await findStore();
+  req.useCase = getUseCase(req.store.use_case);
+  if (!req.useCase) {
+    throw new Error(`No plugin provides the use case "${req.store.use_case}"`);
+  }
+  next();
+});
+
 /** For all routes that work with the store */
 export const storeMiddleware: RequestHandler[] = [
   ...plugins.flatMap(plugin => plugin.storeMiddleware ?? []),
   roleMiddleware,
+  loadStore,
 ];
 
 /** Let only administrators through */
@@ -41,9 +55,9 @@ export function requireAdmin(req: Request, _res: Response, next: NextFunction): 
 }
 
 /** Refuse to store encrypted data before the store key is registered */
-export const requireStoreKey = asyncHandler(async (_req, _res, next) => {
-  if (!(await findKeyId())) {
+export function requireStoreKey(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.store?.key_id) {
     throw new AppError('店舗キーが設定されていません', 409);
   }
   next();
-});
+}

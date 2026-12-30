@@ -1,6 +1,7 @@
 /**
  * Plugin that keeps two stores in schemas of their own, and lets a guest in without an
- * invitation. The X-Store header chooses the store. Also replaces the geocoding.
+ * invitation. The X-Store header chooses the store. Also adds a use case, "survey", and
+ * replaces the geocoding.
  */
 import { Router } from 'express';
 import { PluginFactory } from '../../src/plugin';
@@ -16,6 +17,7 @@ const createPlugin: PluginFactory = core => {
   });
 
   return {
+    useCases: [{ id: 'survey', statuses: ['open', 'closed'] }],
     routes,
     storeMiddleware: (req, _res, next) => {
       const schema = req.get('x-store');

@@ -3,17 +3,6 @@
  */
 
 /**
- * Open Google Maps navigation to an address in a new tab
- * @param address - Address string
- */
-export function openNavigation(address: string): void {
-  window.open(
-    `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`,
-    '_blank'
-  );
-}
-
-/**
  * Format date string to Japanese locale
  * @param dateString - ISO date string
  */

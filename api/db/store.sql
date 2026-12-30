@@ -5,7 +5,8 @@
 -- Settings of the store: always exactly one row
 CREATE TABLE IF NOT EXISTS store (
     id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
-    key_id TEXT -- identifies the store key; the key itself never reaches the server
+    key_id TEXT, -- identifies the store key; the key itself never reaches the server
+    use_case TEXT NOT NULL DEFAULT 'delivery' -- what the pins are for; comes from a plugin
 );
 
 INSERT INTO store DEFAULT VALUES ON CONFLICT DO NOTHING;
@@ -24,8 +25,10 @@ CREATE TABLE IF NOT EXISTS invitations (
 
 CREATE INDEX IF NOT EXISTS idx_invitations_user_id ON invitations(user_id);
 
+-- Pins on the map: orders to deliver, or whatever else the use case records
 CREATE TABLE IF NOT EXISTS orders (
     id SERIAL PRIMARY KEY,
+    use_case TEXT NOT NULL DEFAULT 'delivery',
     encrypted_data TEXT, -- order contents, encrypted by the browser
     -- Plaintext columns, only used by orders created before encryption
     customer_name VARCHAR(100),
@@ -35,7 +38,7 @@ CREATE TABLE IF NOT EXISTS orders (
     amount INTEGER,
     eta TIMESTAMP,
     duration INTEGER,
-    status VARCHAR(50) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'delivering', 'delivered', 'completed')),
+    status VARCHAR(50) NOT NULL DEFAULT 'pending', -- one of the statuses of the use case
     note TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

@@ -13,7 +13,7 @@
 
 ## プロジェクト概要
 
-Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API、住所→座標のAPIはOpenStreetMap Nominatimを使います。
+Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API（プラグインで差し替え可能）、住所→座標のAPIはOpenStreetMap Nominatimを使います。
 
 ## よく使うコマンド
 
@@ -68,7 +68,7 @@ pin-deli/
 │   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）
 │   │   ├── app.ts          # Expressアプリの組み立て
 │   │   ├── plugin.ts       # プラグインの拡張点
-│   │   ├── plugins/        # 同梱プラグイン（nominatim）
+│   │   ├── plugins/        # 同梱プラグイン（delivery, visits, nominatim）
 │   │   ├── routes/         # APIルート（orders, members, store, health, auth）
 │   │   ├── middleware/     # 認証・CSRF、店舗での権限、バリデーション、エラー処理
 │   │   ├── repositories/   # SQL（テーブルごと）
@@ -81,6 +81,7 @@ pin-deli/
     ├── src/
     │   ├── pages/          # ページ別スクリプト
     │   ├── lib/            # 共有ライブラリ（API, 地図, auth, page, plugin等）
+    │   ├── plugins/        # 同梱プラグイン（googleMaps, delivery, visits）
     │   ├── partials/       # 全ページ共通のHTML（head, navbar）
     │   ├── styles/         # CSS
     │   └── types/          # 型定義
@@ -104,6 +105,10 @@ pin-deli/
 
 - **API**: ルートは`asyncHandler`で包み、エラーは`AppError`をthrowする。SQLは`repositories/`に置く
 - **プラグイン**: APIは`PLUGIN_PATH`、画面は`PLUGIN_SCRIPT`でモジュールを読み込む。拡張点は`api/src/plugin.ts`と`web/src/lib/plugin.ts`だけに置く。本体は1店舗用で、複数店舗などプラグイン側の都合を本体のコードに書かない
+- **地図**: Google Mapsに触れるのは`web/src/plugins/googleMaps.ts`だけ。ページは`lib/map.ts`と`MapView`（`lib/plugin.ts`）を使う。別の地図サービスにするには、`map`を持つプラグインを`PLUGIN_SCRIPT`で読み込み、`nginx.conf`のCSPにそのサービスを加える
+- **用途**: ピンを何に使うか（`UseCase`）はプラグインが決め、店舗ごとに1つ選ぶ（`store.use_case`）。標準は配達（`plugins/delivery`）で、ほかに訪問記録（`plugins/visits`）がある。管理者が店舗キーの作成時か`members.html`で選ぶ。状態、入力項目、一覧や詳細の表示は用途側に、ピン、履歴、地図、暗号化など共通の処理は本体に書く。APIと画面の両方に同じIDの`UseCase`が必要
+- **ピンと注文**: 用途を問わず、ピンは`orders`テーブルと`/api/orders`で扱う（名前は配達専用だったころの名残）。`orders.use_case`で用途を区別し、店舗の現在の用途のピンだけを返す
+- **訪問記録**: 1回の訪問を`status_history`の1件（`visited`）として保存する。訪問回数と最終訪問日は保存せず、履歴から数える
 - **スキーマの切り替え**: プラグインは`runInSchema()`で、クエリの対象を別のスキーマの表に切り替えられる。そのため本体のSQLにスキーマ名を書かない。DBには`db.query()`と`withTransaction()`だけでアクセスする
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
 - **住所→座標**: `api/src/plugins/nominatim.ts`が`POST /api/geocode`を提供する。別のサービスにするには、同じルートを持つプラグインを`PLUGIN_PATH`で読み込む
@@ -118,9 +123,10 @@ pin-deli/
 | ------ | --------------- | ------ |
 | GET | /api/health | ヘルスチェック |
 | POST | /api/geocode | 住所→座標変換（レート制限あり） |
-| GET | /api/store | 店舗での役割、店舗キーのID、平文が残る注文のID |
+| GET | /api/store | 店舗での役割、店舗キーのID、用途、平文が残る注文のID |
 | PUT | /api/store/key | 店舗キーのIDの登録（管理者のみ、一度だけ） |
-| GET | /api/orders | 全注文取得 |
+| PUT | /api/store/use-case | 店舗の用途の変更（管理者のみ） |
+| GET | /api/orders | 全注文取得（`?history=true`で履歴も含む） |
 | GET | /api/orders/:id | 注文詳細（ステータス履歴含む） |
 | POST | /api/orders | 注文作成 |
 | PUT | /api/orders/:id | 注文更新 |
@@ -135,8 +141,8 @@ pin-deli/
 
 `orders`と`status_history`はCASCADE削除で連携する:
 
-- `store`: 店舗の設定（1行だけ）。`key_id`は店舗キーの識別子で、鍵そのものではない
-- `orders`: 注文データ本体。statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）。内容は`encrypted_data`に暗号化して入れる。平文の列は暗号化の導入前の注文だけが使う
+- `store`: 店舗の設定（1行だけ）。`key_id`は店舗キーの識別子で、鍵そのものではない。`use_case`は用途のID
+- `orders`: 注文データ本体。statusは用途が決めた状態のどれか（配達は`pending`, `delivering`, `delivered`, `completed`）で、APIが検証する。内容は`encrypted_data`に暗号化して入れる。平文の列は暗号化の導入前の注文だけが使う
 - `status_history`: ステータス変更の監査ログ。備考と受取金額は`encrypted_data`に入れる
 - `users`: ログインしたユーザー。`(issuer, subject)`で識別し、メールアドレスでは識別しない
 - `invitations`: 店舗への招待。初回ログインで`user_id`が紐づき、以後は店舗での役割（`admin`, `member`）を表す
@@ -201,7 +207,7 @@ DB_NAME=pindeli
 3. 既存のDBには003以降のマイグレーションを番号順に適用する（新規のDBでは不要）
 
    ```bash
-   cat api/db/migrations/00[34]_*.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d pindeli
+   cat api/db/migrations/00[3-5]_*.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d pindeli
    ```
 
 4. APIを作り直す: `docker compose up -d api`

@@ -4,6 +4,7 @@
 import * as api from '../lib/api';
 import { initPage } from '../lib/page';
 import { toast } from '../lib/toast';
+import { createUseCaseOptions, getUseCase, listUseCases } from '../lib/useCase';
 import { getElementById } from '../lib/utils';
 import type { Member } from '../types';
 
@@ -79,9 +80,29 @@ async function handleInvite(e: Event): Promise<void> {
   }
 }
 
+async function handleChangeUseCase(e: Event): Promise<void> {
+  e.preventDefault();
+  const select = getElementById<HTMLSelectElement>('useCaseSelect');
+  const name = select.selectedOptions[0].text;
+  if (select.value === getUseCase().id || !confirm(`店舗の用途を「${name}」に変更しますか？`))
+    return;
+
+  try {
+    await api.setUseCase(select.value);
+    window.location.href = 'orders.html';
+  } catch (error) {
+    toast.error((error as Error).message);
+  }
+}
+
 async function init(): Promise<void> {
   await initPage('メンバー', { needsStoreKey: false });
   getElementById('inviteForm').addEventListener('submit', handleInvite);
+
+  getElementById('useCaseSelect').append(...createUseCaseOptions());
+  getElementById('useCaseForm').hidden = listUseCases().length < 2;
+  getElementById('useCaseForm').addEventListener('submit', handleChangeUseCase);
+
   await loadMembers();
 }
 

@@ -1,4 +1,7 @@
-import { Router } from 'express';
+/**
+ * Orders: the pins of the store, for its use case
+ */
+import { Request, Router } from 'express';
 import { AppError } from '../middleware/errorHandler';
 import { requireStoreKey } from '../middleware/store';
 import {
@@ -7,10 +10,13 @@ import {
   validateId,
   validateStatus,
 } from '../middleware/validators';
+import type { UseCase } from '../plugin';
 import * as orders from '../repositories/orders';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
+
+const useCaseOf = (req: Request): UseCase => req.useCase as UseCase; // set by storeMiddleware
 
 /** Return the value, or respond with 404 when the order does not exist */
 function orNotFound<T>(value: T | null): T {
@@ -20,11 +26,13 @@ function orNotFound<T>(value: T | null): T {
   return value;
 }
 
-/** GET /orders - All orders, newest first */
+/** GET /orders - All orders, newest first. With their history if ?history=true */
 router.get(
   '/',
-  asyncHandler(async (_req, res) => {
-    res.json(await orders.findAllOrders());
+  asyncHandler(async (req, res) => {
+    const find =
+      req.query.history === 'true' ? orders.findAllOrdersWithHistory : orders.findAllOrders;
+    res.json(await find(useCaseOf(req).id));
   })
 );
 
@@ -33,7 +41,7 @@ router.get(
   '/:id',
   validateId,
   asyncHandler(async (req, res) => {
-    res.json(orNotFound(await orders.findOrderWithHistory(req.params.id)));
+    res.json(orNotFound(await orders.findOrderWithHistory(useCaseOf(req).id, req.params.id)));
   })
 );
 
@@ -43,7 +51,7 @@ router.post(
   requireStoreKey,
   validateEncryptedOrder,
   asyncHandler(async (req, res) => {
-    res.status(201).json(await orders.createOrder(req.body));
+    res.status(201).json(await orders.createOrder(useCaseOf(req), req.body));
   })
 );
 
@@ -54,7 +62,9 @@ router.patch(
   requireStoreKey,
   validateStatus,
   asyncHandler(async (req, res) => {
-    res.json(orNotFound(await orders.updateOrderStatus(req.params.id, req.body)));
+    res.json(
+      orNotFound(await orders.updateOrderStatus(useCaseOf(req).id, req.params.id, req.body))
+    );
   })
 );
 
@@ -65,7 +75,7 @@ router.put(
   requireStoreKey,
   validateEncryptedOrder,
   asyncHandler(async (req, res) => {
-    res.json(orNotFound(await orders.updateOrder(req.params.id, req.body)));
+    res.json(orNotFound(await orders.updateOrder(useCaseOf(req).id, req.params.id, req.body)));
   })
 );
 
@@ -77,7 +87,7 @@ router.put(
   validateEncryption,
   asyncHandler(async (req, res) => {
     const { id } = req.params;
-    if (!(await orders.encryptOrder(id, req.body))) {
+    if (!(await orders.encryptOrder(useCaseOf(req).id, id, req.body))) {
       throw new AppError('案件が見つかりません', 404);
     }
     res.json({ id: parseInt(id, 10) });
@@ -90,7 +100,7 @@ router.delete(
   validateId,
   asyncHandler(async (req, res) => {
     const { id } = req.params;
-    if (!(await orders.deleteOrder(id))) {
+    if (!(await orders.deleteOrder(useCaseOf(req).id, id))) {
       throw new AppError('案件が見つかりません', 404);
     }
     res.json({ message: '案件を削除しました', id: parseInt(id, 10) });

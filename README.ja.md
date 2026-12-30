@@ -129,6 +129,10 @@ docker compose -f docker-compose.prod.yml up -d --build
    - 🍽️ 下げ膳済: ステータスを「下げ膳済」に変更
    - 🗺️ ナビ起動: Google Mapsでナビゲーションを開始
 
+### 訪問記録として使う
+
+配達のほかに、挨拶回りなどの訪問記録にも使えます。管理者が最初の設定か「メンバー」画面で、店舗の用途を「訪問記録」にします。訪問先ごとに訪問日、担当者、メモを何度でも記録でき、地図と一覧に訪問回数と最終訪問日が表示されます。
+
 ### ステータスの色分け
 
 - 🟠 オレンジ: 待機中
@@ -183,6 +187,8 @@ docker compose -f docker-compose.prod.yml up -d --build
 ### プラグイン
 
 このアプリのコードを変えずに、機能を追加できます。API用のプラグインは `PLUGIN_PATH` に、画面用のプラグイン（ESモジュール）は `PLUGIN_SCRIPT` に指定します。どちらもカンマ区切りで複数指定できます。拡張点の説明は [`api/src/plugin.ts`](api/src/plugin.ts) と [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts) にあります。
+
+地図もプラグインです。同梱の [`googleMaps.ts`](web/src/plugins/googleMaps.ts) の代わりに、`map` を持つプラグインを使えます。その場合は、[`nginx.conf`](web/nginx.conf) の Content Security Policy にもその地図サービスを加えてください。
 
 UIテキストは全て環境変数でカスタマイズ可能です。詳細は `.env.example` を参照してください。
 

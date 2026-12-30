@@ -8,19 +8,17 @@ import { decryptJson, encryptJson } from './crypto';
 import { getStoreKey } from './storeKey';
 import { pluginRequestHeaders } from './plugin';
 import type {
-  Member,
-  Order,
-  OrderContents,
-  OrderWithHistory,
-  StatusHistory,
-  HistoryContents,
-  Stored,
-  StoredOrderWithHistory,
-  StoreState,
-  CreateOrderRequest,
-  UpdateStatusRequest,
   ApiError,
+  HistoryEntry,
+  HistoryRecord,
+  Member,
+  Pin,
+  PinRecord,
+  PinWithHistory,
+  PlaceContents,
   Role,
+  Stored,
+  StoreState,
 } from '../types';
 
 /**
@@ -90,32 +88,38 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
 // Encryption
 // ========================================
 
-const encryptOrderContents = (contents: OrderContents): Promise<string> =>
+// Old names, which are part of the encrypted data
+const encryptPinContents = (contents: PlaceContents): Promise<string> =>
   encryptJson(getStoreKey(), 'order', contents);
 
-const encryptHistoryContents = (contents: HistoryContents): Promise<string> =>
+const encryptHistoryContents = (contents: object): Promise<string> =>
   encryptJson(getStoreKey(), 'history', contents);
 
 /**
- * Decrypt an order. An order from before encryption is plaintext,
- * with its coordinates as strings.
+ * Decrypt a pin. One from before encryption is plaintext, with its coordinates as strings.
  */
-async function decryptOrder<T extends Stored<Order>>(order: T): Promise<T> {
-  if (order.encrypted_data === null) {
-    return { ...order, lat: Number(order.lat), lng: Number(order.lng) };
+async function decryptPin<T extends Stored<PinRecord>>(stored: T): Promise<T & Pin> {
+  if (stored.encrypted_data === null) {
+    const pin = stored as T & Pin;
+    return { ...pin, lat: Number(pin.lat), lng: Number(pin.lng) };
   }
-  const contents = await decryptJson<OrderContents>(getStoreKey(), 'order', order.encrypted_data);
-  return { ...order, ...contents };
+  const contents = await decryptJson<PlaceContents>(getStoreKey(), 'order', stored.encrypted_data);
+  return { ...stored, ...contents };
 }
 
-async function decryptHistory(entry: Stored<StatusHistory>): Promise<StatusHistory> {
+async function decryptHistory(entry: Stored<HistoryRecord>): Promise<HistoryEntry> {
   if (entry.encrypted_data === null) return entry;
-  const contents = await decryptJson<HistoryContents>(
-    getStoreKey(),
-    'history',
-    entry.encrypted_data
-  );
+  const contents = await decryptJson<object>(getStoreKey(), 'history', entry.encrypted_data);
   return { ...entry, ...contents };
+}
+
+type StoredWithHistory = Stored<PinRecord> & { history: Stored<HistoryRecord>[] };
+
+async function decryptPinWithHistory(pin: StoredWithHistory): Promise<PinWithHistory> {
+  return {
+    ...(await decryptPin(pin)),
+    history: await Promise.all(pin.history.map(decryptHistory)),
+  };
 }
 
 /**
@@ -132,26 +136,36 @@ export async function registerKeyId(keyId: string): Promise<void> {
   await request('/store/key', { method: 'PUT', body: JSON.stringify({ key_id: keyId }) });
 }
 
+/** Contents of the orders from before encryption, which were all deliveries */
+interface OldOrder extends PlaceContents {
+  amount: number | null;
+  eta: string | null;
+  duration: number | null;
+}
+
+interface OldHistoryEntry {
+  note: string | null;
+  received_amount: number | null;
+}
+
+/**
+ * Change what the pins of the store are for (administrators only)
+ */
+export async function setUseCase(id: string): Promise<void> {
+  await request('/store/use-case', { method: 'PUT', body: JSON.stringify({ use_case: id }) });
+}
+
 /**
  * Encrypt an order that was created before encryption, including its history
  */
 export async function encryptStoredOrder(id: number): Promise<void> {
-  const order = await request<StoredOrderWithHistory>(`/orders/${id}`);
-  const { customer_name, address, lat, lng, amount, eta, duration, note } =
-    await decryptOrder(order);
+  const order = await request<
+    Stored<PinRecord & OldOrder> & { history: Stored<HistoryRecord & OldHistoryEntry>[] }
+  >(`/orders/${id}`);
+  const { customer_name, address, lat, lng, amount, eta, duration, note } = await decryptPin(order);
+  const contents: OldOrder = { customer_name, address, lat, lng, amount, eta, duration, note };
 
-  const encrypted_data =
-    order.encrypted_data ??
-    (await encryptOrderContents({
-      customer_name,
-      address,
-      lat,
-      lng,
-      amount,
-      eta,
-      duration,
-      note,
-    }));
+  const encrypted_data = order.encrypted_data ?? (await encryptPinContents(contents));
   const history = await Promise.all(
     order.history
       .filter(entry => entry.encrypted_data === null)
@@ -168,79 +182,65 @@ export async function encryptStoredOrder(id: number): Promise<void> {
 }
 
 // ========================================
-// Orders API
+// Pins API
 // ========================================
 
 /**
- * Get all orders
+ * Get all pins. The caller names the contents that its use case adds
  */
-export async function getOrders(): Promise<Order[]> {
-  const orders = await request<Stored<Order>[]>('/orders');
-  return Promise.all(orders.map(decryptOrder));
+export async function getPins<C = object>(): Promise<Pin<C>[]> {
+  const pins = await request<Stored<PinRecord>[]>('/orders');
+  return Promise.all(
+    pins.map(pin => decryptPin<Stored<PinRecord & C>>(pin as Stored<PinRecord & C>))
+  );
 }
 
 /**
- * Get a single order by ID
- * @param id - Order ID
+ * Get all pins with their history
  */
-export async function getOrder(id: number | string): Promise<OrderWithHistory> {
-  const order = await request<StoredOrderWithHistory>(`/orders/${id}`);
-  return {
-    ...(await decryptOrder(order)),
-    history: await Promise.all(order.history.map(decryptHistory)),
-  };
+export async function getPinsWithHistory(): Promise<PinWithHistory[]> {
+  const pins = await request<StoredWithHistory[]>('/orders?history=true');
+  return Promise.all(pins.map(decryptPinWithHistory));
 }
 
 /**
- * Create a new order
- * @param data - Order data
+ * Get a single pin with its history
  */
-export async function createOrder(data: CreateOrderRequest): Promise<Order> {
-  const encrypted_data = await encryptOrderContents({
-    customer_name: data.customer_name ?? null,
-    address: data.address,
-    lat: data.lat,
-    lng: data.lng,
-    amount: data.amount ?? null,
-    eta: data.eta ?? null,
-    duration: data.duration ?? null,
-    note: data.note ?? null,
-  });
-  const order = await request<Stored<Order>>('/orders', {
-    method: 'POST',
-    body: JSON.stringify({ encrypted_data }),
-  });
-  return decryptOrder(order);
+export async function getPin(id: string): Promise<PinWithHistory> {
+  return decryptPinWithHistory(await request<StoredWithHistory>(`/orders/${id}`));
 }
 
 /**
- * Update order status
- * @param id - Order ID
- * @param change - New status, with optional note and received amount
+ * Create a pin
  */
-export async function updateOrderStatus(
-  id: number | string,
-  { status, note = null, received_amount = null }: UpdateStatusRequest
-): Promise<Order> {
-  const hasContents = note !== null || received_amount !== null;
-  const order = await request<Stored<Order>>(`/orders/${id}/status`, {
+export async function createPin(contents: PlaceContents): Promise<void> {
+  const encrypted_data = await encryptPinContents(contents);
+  await request('/orders', { method: 'POST', body: JSON.stringify({ encrypted_data }) });
+}
+
+/**
+ * Change the status of a pin, which adds an entry to its history
+ * @param contents - Contents of the history entry, or null if there are none
+ */
+export async function updateStatus(
+  id: string,
+  status: string,
+  contents: object | null
+): Promise<void> {
+  await request(`/orders/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({
       status,
-      encrypted_data: hasContents ? await encryptHistoryContents({ note, received_amount }) : null,
+      encrypted_data: contents && (await encryptHistoryContents(contents)),
     }),
   });
-  return decryptOrder(order);
 }
 
 /**
- * Delete an order
- * @param id - Order ID
+ * Delete a pin with its history
  */
-export function deleteOrder(id: number | string): Promise<{ message: string; id: number }> {
-  return request<{ message: string; id: number }>(`/orders/${id}`, {
-    method: 'DELETE',
-  });
+export async function deletePin(id: string): Promise<void> {
+  await request(`/orders/${id}`, { method: 'DELETE' });
 }
 
 // ========================================

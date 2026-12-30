@@ -1,8 +1,6 @@
 /**
  * Application configuration
  */
-import type { StatusLabels, StatusColors } from '../types';
-
 /** API base URL - uses proxy in dev, relative path in production */
 export const API_BASE_URL = '/api';
 
@@ -24,14 +22,6 @@ export function getRuntimeConfig(): Promise<RuntimeConfig> {
   return runtimeConfig;
 }
 
-/**
- * Google Maps API key: built into the page, or else from the runtime settings
- */
-export async function getGoogleMapsApiKey(): Promise<string> {
-  const builtIn = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-  return builtIn || ((await getRuntimeConfig()).googleMapsApiKey ?? '');
-}
-
 /** Default map center (Tokyo) */
 export const DEFAULT_MAP_CENTER = { lat: 35.6762, lng: 139.6503 };
 
@@ -40,22 +30,6 @@ export const DEFAULT_MAP_ZOOM = 17;
 
 /** Auto refresh interval in milliseconds */
 export const AUTO_REFRESH_INTERVAL = 30000;
-
-/** Status labels in Japanese */
-export const STATUS_LABELS: StatusLabels = {
-  pending: '待機中',
-  delivering: '配達中',
-  delivered: '配達済',
-  completed: '下げ膳済',
-};
-
-/** Status colors for UI */
-export const STATUS_COLORS: StatusColors = {
-  pending: '#f39c12',
-  delivering: '#3498db',
-  delivered: '#2ecc71',
-  completed: '#95a5a6',
-};
 
 /** Application text labels (from environment variables with fallbacks) */
 export const APP_LABELS = {
