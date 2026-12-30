@@ -3,6 +3,18 @@
  */
 
 // ========================================
+// Tenant Types
+// ========================================
+
+/** Tenant: one store or business using Pin-Deli */
+export interface Tenant {
+  id: number;
+  slug: string;
+  display_name: string;
+  status: 'active' | 'suspended';
+}
+
+// ========================================
 // Order Types
 // ========================================
 
@@ -12,6 +24,7 @@ export type OrderStatus = 'pending' | 'delivering' | 'delivered' | 'completed';
 /** Order entity from database */
 export interface Order {
   id: number;
+  tenant_id: number;
   customer_name: string | null;
   address: string;
   lat: number;

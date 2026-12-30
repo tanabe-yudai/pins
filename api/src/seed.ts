@@ -56,8 +56,8 @@ async function seed(): Promise<void> {
 
     for (const order of orders) {
       const result = await client.query<{ id: number }>(
-        `INSERT INTO orders (address, lat, lng, amount, eta, duration, status, note)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO orders (tenant_id, address, lat, lng, amount, eta, duration, status, note)
+         VALUES ((SELECT id FROM tenants WHERE slug = 'default'), $1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING *`,
         [
           order.address,

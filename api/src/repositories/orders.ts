@@ -1,5 +1,6 @@
 /**
- * Database access for orders and their status history
+ * Database access for orders and their status history.
+ * Every function takes the tenant ID: an order of another tenant does not exist for the caller.
  */
 import { PoolClient } from 'pg';
 import pool, { withTransaction } from '../config/database';
@@ -24,15 +25,24 @@ async function addHistory(
   );
 }
 
-/** All orders, newest first */
-export async function findAllOrders(): Promise<Order[]> {
-  const result = await pool.query<Order>('SELECT * FROM orders ORDER BY created_at DESC');
+/** All orders of the tenant, newest first */
+export async function findAllOrders(tenantId: number): Promise<Order[]> {
+  const result = await pool.query<Order>(
+    'SELECT * FROM orders WHERE tenant_id = $1 ORDER BY created_at DESC',
+    [tenantId]
+  );
   return result.rows;
 }
 
 /** One order with its status history (newest first), or null if it does not exist */
-export async function findOrderWithHistory(id: string): Promise<OrderWithHistory | null> {
-  const result = await pool.query<Order>('SELECT * FROM orders WHERE id = $1', [id]);
+export async function findOrderWithHistory(
+  tenantId: number,
+  id: string
+): Promise<OrderWithHistory | null> {
+  const result = await pool.query<Order>('SELECT * FROM orders WHERE id = $1 AND tenant_id = $2', [
+    id,
+    tenantId,
+  ]);
   if (result.rows.length === 0) return null;
 
   const history = await pool.query<StatusHistory>(
@@ -43,13 +53,14 @@ export async function findOrderWithHistory(id: string): Promise<OrderWithHistory
 }
 
 /** Create a pending order together with its first history entry */
-export function createOrder(order: CreateOrderRequest): Promise<Order> {
+export function createOrder(tenantId: number, order: CreateOrderRequest): Promise<Order> {
   return withTransaction(async client => {
     const result = await client.query<Order>(
-      `INSERT INTO orders (customer_name, address, lat, lng, amount, eta, duration, note, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')
+      `INSERT INTO orders (tenant_id, customer_name, address, lat, lng, amount, eta, duration, note, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
        RETURNING *`,
       [
+        tenantId,
         order.customer_name ?? null,
         order.address,
         order.lat,
@@ -67,7 +78,11 @@ export function createOrder(order: CreateOrderRequest): Promise<Order> {
 }
 
 /** Update the given fields; omitted or null fields keep their value */
-export async function updateOrder(id: string, order: UpdateOrderRequest): Promise<Order | null> {
+export async function updateOrder(
+  tenantId: number,
+  id: string,
+  order: UpdateOrderRequest
+): Promise<Order | null> {
   const result = await pool.query<Order>(
     `UPDATE orders
      SET customer_name = COALESCE($1, customer_name),
@@ -79,7 +94,7 @@ export async function updateOrder(id: string, order: UpdateOrderRequest): Promis
          duration = COALESCE($7, duration),
          note = COALESCE($8, note),
          updated_at = NOW()
-     WHERE id = $9
+     WHERE id = $9 AND tenant_id = $10
      RETURNING *`,
     [
       order.customer_name,
@@ -91,19 +106,24 @@ export async function updateOrder(id: string, order: UpdateOrderRequest): Promis
       order.duration,
       order.note,
       id,
+      tenantId,
     ]
   );
   return result.rows[0] ?? null;
 }
 
 /** Change the status and record it in the history */
-export function updateOrderStatus(id: string, change: UpdateStatusRequest): Promise<Order | null> {
+export function updateOrderStatus(
+  tenantId: number,
+  id: string,
+  change: UpdateStatusRequest
+): Promise<Order | null> {
   return withTransaction(async client => {
     const result = await client.query<Order>(
       `UPDATE orders SET status = $1, updated_at = NOW()
-       WHERE id = $2
+       WHERE id = $2 AND tenant_id = $3
        RETURNING *`,
-      [change.status, id]
+      [change.status, id, tenantId]
     );
     if (result.rows.length === 0) return null;
 
@@ -117,7 +137,10 @@ export function updateOrderStatus(id: string, change: UpdateStatusRequest): Prom
 }
 
 /** Delete an order; its history is removed by ON DELETE CASCADE */
-export async function deleteOrder(id: string): Promise<boolean> {
-  const result = await pool.query('DELETE FROM orders WHERE id = $1', [id]);
+export async function deleteOrder(tenantId: number, id: string): Promise<boolean> {
+  const result = await pool.query('DELETE FROM orders WHERE id = $1 AND tenant_id = $2', [
+    id,
+    tenantId,
+  ]);
   return result.rowCount === 1;
 }

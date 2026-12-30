@@ -65,8 +65,8 @@ pin-deli/
 │   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）
 │   │   ├── app.ts          # Expressアプリの組み立て
 │   │   ├── routes/         # APIルート（orders, geocode, health, auth）
-│   │   ├── middleware/     # 認証・CSRF、バリデーション、エラー処理
-│   │   ├── repositories/   # SQL（orders, status_history）
+│   │   ├── middleware/     # 認証・CSRF、テナント判定、バリデーション、エラー処理
+│   │   ├── repositories/   # SQL（orders, status_history, tenants）
 │   │   ├── services/       # 外部連携（oidc, keycloakAdmin, geocoding）とsession Cookie
 │   │   ├── config/         # 環境変数（env.ts）、DB接続とトランザクション
 │   │   └── seed.ts         # サンプルデータ生成
@@ -97,6 +97,7 @@ pin-deli/
 ### 主要パターン
 
 - **API**: ルートは`asyncHandler`で包み、エラーは`AppError`をthrowする。SQLは`repositories/`に置く
+- **テナント分離**: `repositories/orders.ts`の関数は必ず`tenantId`を受け取り、SQLの条件に含める。他テナントの注文は404になる
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
 - **HTMLの共通部分**: `<!-- include: navbar.html -->`をビルド時に`src/partials/`の内容へ置換（`vite.config.ts`）
@@ -118,10 +119,11 @@ pin-deli/
 
 ## データベーススキーマ
 
-CASCADE削除で連携する2テーブル構成:
+- `tenants`: テナント（店舗・事業者）。初期データとして`default`が1件入る
+- `orders`: 注文データ本体。`tenant_id`でテナントに属し、statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）
+- `status_history`: ステータス変更の監査ログ（注文の削除に連動して削除）
 
-- `orders`: 注文データ本体、statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）
-- `status_history`: ステータス変更の監査ログ
+既存のDBには`db/migrations/`のSQLを番号順に手動で適用する（`init.sql`は新規作成時のみ実行される）。
 
 ## 環境変数
 

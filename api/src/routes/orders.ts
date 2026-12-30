@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { AppError } from '../middleware/errorHandler';
+import { requireTenantId } from '../middleware/tenant';
 import { validateOrder, validateStatus, validateId } from '../middleware/validators';
 import * as orders from '../repositories/orders';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -17,8 +18,8 @@ function orNotFound<T>(value: T | null): T {
 /** GET /orders - All orders, newest first */
 router.get(
   '/',
-  asyncHandler(async (_req, res) => {
-    res.json(await orders.findAllOrders());
+  asyncHandler(async (req, res) => {
+    res.json(await orders.findAllOrders(requireTenantId(req)));
   })
 );
 
@@ -27,7 +28,7 @@ router.get(
   '/:id',
   validateId,
   asyncHandler(async (req, res) => {
-    res.json(orNotFound(await orders.findOrderWithHistory(req.params.id)));
+    res.json(orNotFound(await orders.findOrderWithHistory(requireTenantId(req), req.params.id)));
   })
 );
 
@@ -36,7 +37,7 @@ router.post(
   '/',
   validateOrder,
   asyncHandler(async (req, res) => {
-    res.status(201).json(await orders.createOrder(req.body));
+    res.status(201).json(await orders.createOrder(requireTenantId(req), req.body));
   })
 );
 
@@ -46,7 +47,9 @@ router.patch(
   validateId,
   validateStatus,
   asyncHandler(async (req, res) => {
-    res.json(orNotFound(await orders.updateOrderStatus(req.params.id, req.body)));
+    res.json(
+      orNotFound(await orders.updateOrderStatus(requireTenantId(req), req.params.id, req.body))
+    );
   })
 );
 
@@ -55,7 +58,7 @@ router.put(
   '/:id',
   validateId,
   asyncHandler(async (req, res) => {
-    res.json(orNotFound(await orders.updateOrder(req.params.id, req.body)));
+    res.json(orNotFound(await orders.updateOrder(requireTenantId(req), req.params.id, req.body)));
   })
 );
 
@@ -65,7 +68,7 @@ router.delete(
   validateId,
   asyncHandler(async (req, res) => {
     const { id } = req.params;
-    if (!(await orders.deleteOrder(id))) {
+    if (!(await orders.deleteOrder(requireTenantId(req), id))) {
       throw new AppError('案件が見つかりません', 404);
     }
     res.json({ message: '案件を削除しました', id: parseInt(id, 10) });
