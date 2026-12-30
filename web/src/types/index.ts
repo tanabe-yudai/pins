@@ -126,7 +126,7 @@ export type StatusColors = Record<OrderStatus, string>;
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
 // ========================================
-// Google Maps Types
+// Map Types
 // ========================================
 
 /** Coordinate object */

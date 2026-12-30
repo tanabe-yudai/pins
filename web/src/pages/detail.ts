@@ -1,17 +1,11 @@
 /**
  * Detail page (detail.html)
  */
-import { initMap, createOrderMarker, createTextInfoWindow } from '../lib/googleMap';
+import { initMap, createOrderMarker, createTextPopup, openNavigation } from '../lib/map';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { confirmAndDeleteOrder } from '../lib/orders';
-import {
-  getElementById,
-  openNavigation,
-  formatCurrency,
-  formatDate,
-  showEmptyState,
-} from '../lib/utils';
+import { getElementById, formatCurrency, formatDate, showEmptyState } from '../lib/utils';
 import { APP_LABELS, STATUS_LABELS } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initPage } from '../lib/page';
@@ -137,9 +131,7 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
     try {
       const map = await initMap('map', { center: { lat: order.lat, lng: order.lng }, zoom: 15 });
       const marker = createOrderMarker(order, map, { radius: 12 });
-
-      const infoWindow = createTextInfoWindow(order.address);
-      infoWindow.open(map, marker);
+      marker.addPopup(createTextPopup(order.address), 'now');
     } catch (error) {
       console.error('Error initializing map:', error);
       toast.error('地図の初期化に失敗しました');
