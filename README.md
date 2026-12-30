@@ -168,7 +168,7 @@ On first startup, Let's Encrypt will automatically obtain SSL certificates (1-2 
 | `DB_USER` | postgres | Database user |
 | `DB_PASSWORD` | postgres | Database password |
 | `DB_NAME` | pindeli | Database name |
-| `TRUST_PROXY_HOPS` | 0 | Reverse proxies in front of the API. Needed to count the rate limit per client |
+| `TRUST_PROXY_HOPS` | 0 | Reverse proxies in front of the API. Needed to tell IP addresses apart for the rate limits |
 
 ### Prebuilt Images
 

@@ -102,7 +102,7 @@ pin-deli/
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
 - **HTMLの共通部分**: `<!-- include: navbar.html -->`をビルド時に`src/partials/`の内容へ置換（`vite.config.ts`）
 - **ステータス更新**: `withTransaction`でステータス履歴も同時記録（`PATCH /api/orders/:id/status`）
-- **レート制限**: 接続元のIPごとに数える（`TRUST_PROXY_HOPS`）。一般API（100リクエスト/15分）、ジオコーディング（1リクエスト/秒、Nominatimの利用規約による）
+- **レート制限**: 一般API（100リクエスト/15分。ログイン中は利用者ごと、未ログインは接続元のIPごと）、ジオコーディング（IPごとに1リクエスト/秒、Nominatimの利用規約による）
 
 ## APIエンドポイント
 
