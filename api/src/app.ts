@@ -12,6 +12,9 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler';
 
 const app: Application = express();
 
+// Without this, everyone behind a proxy shares one rate limit
+app.set('trust proxy', env.trustProxyHops);
+
 // Security middleware
 app.use(
   helmet({

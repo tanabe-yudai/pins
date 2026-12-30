@@ -7,6 +7,8 @@ import 'dotenv/config';
 export const env = {
   isProduction: process.env.NODE_ENV === 'production',
   port: parseInt(process.env.PORT || '3001', 10),
+  /** Reverse proxies in front of the API, needed to tell clients apart by IP address */
+  trustProxyHops: parseInt(process.env.TRUST_PROXY_HOPS || '0', 10),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
 
   /** Administrators: they can always log in, and they invite the other members */
