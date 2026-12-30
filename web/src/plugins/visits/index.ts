@@ -73,6 +73,11 @@ const useCase: UseCase<object, VisitContents> = {
       getElementById<HTMLInputElement>('staff').value = name || email;
       getElementById<HTMLTextAreaElement>('visitNote').value = '';
     },
+    fill({ visited_on, staff, note }) {
+      getElementById<HTMLInputElement>('visitedOn').value = visited_on;
+      getElementById<HTMLInputElement>('staff').value = staff ?? '';
+      getElementById<HTMLTextAreaElement>('visitNote').value = note ?? '';
+    },
     read: () => ({
       status: 'visited',
       contents: {

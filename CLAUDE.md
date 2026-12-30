@@ -108,7 +108,7 @@ pin-deli/
 - **地図**: Google Mapsに触れるのは`web/src/plugins/googleMaps.ts`だけ。ページは`lib/map.ts`と`MapView`（`lib/plugin.ts`）を使う。別の地図サービスにするには、`map`を持つプラグインを`PLUGIN_SCRIPT`で読み込み、`nginx.conf`のCSPにそのサービスを加える
 - **用途**: ピンを何に使うか（`UseCase`）はプラグインが決め、店舗ごとに1つ選ぶ（`store.use_case`）。標準は配達（`plugins/delivery`）で、ほかに訪問記録（`plugins/visits`）がある。管理者が店舗キーの作成時か`members.html`で選ぶ。状態、入力項目、一覧や詳細の表示は用途側に、ピン、履歴、地図、暗号化など共通の処理は本体に書く。APIと画面の両方に同じIDの`UseCase`が必要
 - **ピンと注文**: 用途を問わず、ピンは`orders`テーブルと`/api/orders`で扱う（名前は配達専用だったころの名残）。`orders.use_case`で用途を区別し、店舗の現在の用途のピンだけを返す
-- **訪問記録**: 1回の訪問を`status_history`の1件（`visited`）として保存する。訪問回数と最終訪問日は保存せず、履歴から数える
+- **訪問記録**: 1回の訪問を`status_history`の1件（`visited`）として保存する。訪問回数と最終訪問日は保存せず、履歴から数える。記録は1件ずつ修正、削除できる（配達の履歴はできない）
 - **スキーマの切り替え**: プラグインは`runInSchema()`で、クエリの対象を別のスキーマの表に切り替えられる。そのため本体のSQLにスキーマ名を書かない。DBには`db.query()`と`withTransaction()`だけでアクセスする
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
 - **住所→座標**: `api/src/plugins/nominatim.ts`が`POST /api/geocode`を提供する。別のサービスにするには、同じルートを持つプラグインを`PLUGIN_PATH`で読み込む
@@ -132,6 +132,8 @@ pin-deli/
 | PUT | /api/orders/:id | 注文更新 |
 | PUT | /api/orders/:id/encryption | 導入前の平文の注文を暗号文に置き換え |
 | PATCH | /api/orders/:id/status | ステータス更新（履歴記録付き） |
+| PUT | /api/orders/:id/history/:entryId | 履歴1件の修正（用途が`editableStatuses`で許した状態のみ） |
+| DELETE | /api/orders/:id/history/:entryId | 履歴1件の削除（同上）。状態は残った最新の履歴に戻る |
 | DELETE | /api/orders/:id | 注文削除（履歴も連動削除） |
 | GET | /api/members | 管理者とメンバーの一覧（管理者のみ） |
 | POST | /api/members | メンバーの招待（管理者のみ） |

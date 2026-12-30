@@ -58,4 +58,59 @@ describe('visits', () => {
     ]);
     assert.equal((await member.request('GET', '/orders')).body[0].history, undefined);
   });
+
+  it('corrects and deletes single visits', async () => {
+    const place = { encrypted_data: fakeEncrypted('place') };
+    const { id } = (await member.request('POST', '/orders', place)).body;
+    const other = (await member.request('POST', '/orders', place)).body;
+    const get = async () => (await member.request('GET', `/orders/${id}`)).body;
+    for (const label of ['visit 1', 'visit 2']) {
+      const visit = { status: 'visited', encrypted_data: fakeEncrypted(label) };
+      await member.request('PATCH', `/orders/${id}/status`, visit);
+    }
+    const [second, first, planned] = (await get()).history;
+    const correct = async (path: string, encrypted_data?: string): Promise<number> =>
+      (await member.request('PUT', path, { encrypted_data })).status;
+    const remove = async (path: string): Promise<number> =>
+      (await member.request('DELETE', path)).status;
+
+    // Not an entry of this place, not a visit, or not a valid request
+    for (const path of [
+      `/orders/${other.id}/history/${first.id}`,
+      `/orders/${id}/history/${planned.id}`,
+      `/orders/${id}/history/999999`,
+    ]) {
+      assert.equal(await correct(path, fakeEncrypted('x')), 404);
+      assert.equal(await remove(path), 404);
+    }
+    assert.equal(await correct(`/orders/${id}/history/${first.id}`, 'plaintext'), 400);
+    assert.equal(await remove(`/orders/${id}/history/1x`), 400);
+    assert.equal((await get()).history.length, 3);
+
+    assert.equal(await correct(`/orders/${id}/history/${first.id}`, fakeEncrypted('fixed')), 200);
+    const corrected = (await get()).history;
+    assert.deepEqual(corrected, [
+      second,
+      { ...first, encrypted_data: fakeEncrypted('fixed') },
+      planned,
+    ]);
+
+    // The place is only "visited" while a visit remains
+    assert.equal(await remove(`/orders/${id}/history/${second.id}`), 200);
+    assert.equal((await get()).status, 'visited');
+    assert.equal(await remove(`/orders/${id}/history/${first.id}`), 200);
+    const { status, history } = await get();
+    assert.equal(status, 'planned');
+    assert.deepEqual(history, [planned]);
+  });
+
+  it('does not let anyone change the history of deliveries', async () => {
+    await admin.request('PUT', '/store/use-case', { use_case: 'delivery' });
+    const order = { encrypted_data: fakeEncrypted('order') };
+    const { id } = (await member.request('POST', '/orders', order)).body;
+    const [entry] = (await member.request('GET', `/orders/${id}`)).body.history;
+    const path = `/orders/${id}/history/${entry.id}`;
+    assert.equal((await admin.request('PUT', path, order)).status, 404);
+    assert.equal((await admin.request('DELETE', path)).status, 404);
+  });
 });
