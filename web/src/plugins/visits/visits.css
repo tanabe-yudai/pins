@@ -1,0 +1,31 @@
+/**
+ * Statuses of the visits use case
+ */
+
+.order-card.status-planned {
+  border-left-color: var(--color-pending, #f39c12);
+}
+
+.order-card.status-visited {
+  border-left-color: var(--color-delivered, #2ecc71);
+}
+
+.status-badge.planned {
+  background-color: #fff3cd;
+  color: #856404;
+}
+
+.status-badge.visited {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+[data-theme='dark'] .status-badge.planned {
+  background-color: #78350f;
+  color: #fbbf24;
+}
+
+[data-theme='dark'] .status-badge.visited {
+  background-color: #064e3b;
+  color: #34d399;
+}

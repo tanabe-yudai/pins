@@ -26,11 +26,13 @@ function orNotFound<T>(value: T | null): T {
   return value;
 }
 
-/** GET /orders - All orders, newest first */
+/** GET /orders - All orders, newest first. With their history if ?history=true */
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    res.json(await orders.findAllOrders(useCaseOf(req).id));
+    const find =
+      req.query.history === 'true' ? orders.findAllOrdersWithHistory : orders.findAllOrders;
+    res.json(await find(useCaseOf(req).id));
   })
 );
 

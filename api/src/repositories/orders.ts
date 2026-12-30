@@ -33,6 +33,18 @@ export async function findAllOrders(useCase: string): Promise<Order[]> {
   return result.rows;
 }
 
+/** All orders with their history, both newest first */
+export async function findAllOrdersWithHistory(useCase: string): Promise<OrderWithHistory[]> {
+  const orders = await findAllOrders(useCase);
+  const { rows } = await db.query<StatusHistory>(
+    'SELECT * FROM status_history WHERE order_id = ANY($1) ORDER BY changed_at DESC',
+    [orders.map(order => order.id)]
+  );
+  const histories = new Map<number, StatusHistory[]>(orders.map(order => [order.id, []]));
+  for (const entry of rows) histories.get(entry.order_id)?.push(entry);
+  return orders.map(order => ({ ...order, history: histories.get(order.id) ?? [] }));
+}
+
 /** One order with its status history (newest first), or null if it does not exist */
 export async function findOrderWithHistory(
   useCase: string,

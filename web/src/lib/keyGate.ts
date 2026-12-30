@@ -6,6 +6,7 @@ import { deriveStoreKey, generateCode, normalizeCode } from './crypto';
 import { pluginLinkParams } from './plugin';
 import { restoreStoreKey, saveStoreKey } from './storeKey';
 import { toast } from './toast';
+import { createUseCaseOptions, getUseCase, listUseCases } from './useCase';
 import { getElementById } from './utils';
 import type { StoreState } from '../types';
 
@@ -64,12 +65,17 @@ async function unlock(input: string, keyId: string): Promise<boolean> {
 /**
  * Create the key of a store. The code is shown once and cannot be shown again.
  */
-async function setUpStoreKey(): Promise<void> {
+async function setUpStoreKey(canChooseUseCase: boolean): Promise<void> {
   const code = generateCode();
   const storeKey = await deriveStoreKey(normalizeCode(code)!);
 
   const form = showForm(
     `
+      <div id="useCaseChoice" ${canChooseUseCase ? '' : 'hidden'}>
+        <h2>店舗の用途</h2>
+        <select id="useCaseSelect" aria-label="店舗の用途"></select>
+        <p>後から「メンバー」の画面で変更できます。</p>
+      </div>
       <h2>店舗キーの保存</h2>
       <p>お客様名や住所などを、この店舗のメンバーだけが読めるように暗号化します。新しい端末では、この店舗キーが必要です。</p>
       <output id="keyCode" class="key-gate-code">${code}</output>
@@ -77,7 +83,9 @@ async function setUpStoreKey(): Promise<void> {
       <p class="key-gate-warning">この画面は一度しか表示されません。すべての端末と控えを失うと、運営者でもデータを復元できません。</p>
       <label class="key-gate-check"><input type="checkbox" required> 店舗キーを安全な場所に控えました</label>`,
     async () => {
+      const useCase = getElementById<HTMLSelectElement>('useCaseSelect').value;
       try {
+        if (useCase !== getUseCase().id) await api.setUseCase(useCase);
         await api.registerKeyId(storeKey.id);
       } catch (error) {
         if (error instanceof api.ApiClientError && error.status === 409) {
@@ -86,9 +94,14 @@ async function setUpStoreKey(): Promise<void> {
         return '店舗キーを設定できませんでした。もう一度お試しください。';
       }
       await saveStoreKey(storeKey);
+      if (useCase !== getUseCase().id) {
+        window.location.reload();
+        await new Promise(() => {}); // the page is about to go away
+      }
       return null;
     }
   );
+  getElementById('useCaseSelect').append(...createUseCaseOptions());
   getElementById('copyLink').addEventListener('click', async () => {
     const params = new URLSearchParams({ ...pluginLinkParams(), key: code });
     await navigator.clipboard.writeText(`${window.location.origin}/orders.html#${params}`);
@@ -158,7 +171,8 @@ export async function requireStoreKey(
       toast.info('店舗の管理者が店舗キーを設定すると使えるようになります', 0);
       throw new Error('The store key is not set up');
     }
-    await setUpStoreKey();
+    // Old plaintext orders are deliveries, and wait to be encrypted
+    await setUpStoreKey(listUseCases().length > 1 && oldOrderIds.length === 0);
   } else if (!(await restoreStoreKey(keyId)) && !(linkCode && (await unlock(linkCode, keyId)))) {
     await askForCode(keyId, linkCode ? 'リンクの店舗キーが正しくありません' : '');
   }

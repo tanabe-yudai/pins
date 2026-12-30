@@ -42,6 +42,9 @@ export type HistoryEntry<H = object> = HistoryRecord & H;
 
 export type PinWithHistory<C = object, H = object> = Pin<C> & { history: HistoryEntry<H>[] };
 
+/** A pin in the list or on the map; with its history if the use case asks for it */
+export type ListedPin<C = object, H = object> = Pin<C> & { history?: HistoryEntry<H>[] };
+
 /** Adds the encrypted contents; null on data from before encryption, which is plaintext */
 export type Stored<T> = T & { encrypted_data: string | null };
 

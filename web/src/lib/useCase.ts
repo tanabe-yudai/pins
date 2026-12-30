@@ -11,10 +11,17 @@ export function getUseCase(): UseCase {
   return current;
 }
 
+/** All use cases that a store can have */
+export const listUseCases = (): UseCase[] => plugins.flatMap(plugin => plugin.useCases ?? []);
+
 export function setUseCase(id: string): void {
-  const useCase = plugins
-    .flatMap(plugin => plugin.useCases ?? [])
-    .find(({ id: other }) => other === id);
+  const useCase = listUseCases().find(({ id: other }) => other === id);
   if (!useCase) throw new Error(`この店舗の用途（${id}）を表示するプラグインがありません`);
   current = useCase;
 }
+
+/** Options for a <select> of the use cases */
+export const createUseCaseOptions = (): HTMLOptionElement[] =>
+  listUseCases().map(
+    ({ id, name }) => new Option(name, id, id === current?.id, id === current?.id)
+  );

@@ -113,6 +113,15 @@ async function decryptHistory(entry: Stored<HistoryRecord>): Promise<HistoryEntr
   return { ...entry, ...contents };
 }
 
+type StoredWithHistory = Stored<PinRecord> & { history: Stored<HistoryRecord>[] };
+
+async function decryptPinWithHistory(pin: StoredWithHistory): Promise<PinWithHistory> {
+  return {
+    ...(await decryptPin(pin)),
+    history: await Promise.all(pin.history.map(decryptHistory)),
+  };
+}
+
 /**
  * Get the user's role in the store, the ID of the store key and the orders to encrypt
  */
@@ -137,6 +146,13 @@ interface OldOrder extends PlaceContents {
 interface OldHistoryEntry {
   note: string | null;
   received_amount: number | null;
+}
+
+/**
+ * Change what the pins of the store are for (administrators only)
+ */
+export async function setUseCase(id: string): Promise<void> {
+  await request('/store/use-case', { method: 'PUT', body: JSON.stringify({ use_case: id }) });
 }
 
 /**
@@ -180,16 +196,18 @@ export async function getPins<C = object>(): Promise<Pin<C>[]> {
 }
 
 /**
+ * Get all pins with their history
+ */
+export async function getPinsWithHistory(): Promise<PinWithHistory[]> {
+  const pins = await request<StoredWithHistory[]>('/orders?history=true');
+  return Promise.all(pins.map(decryptPinWithHistory));
+}
+
+/**
  * Get a single pin with its history
  */
 export async function getPin(id: string): Promise<PinWithHistory> {
-  const pin = await request<Stored<PinRecord> & { history: Stored<HistoryRecord>[] }>(
-    `/orders/${id}`
-  );
-  return {
-    ...(await decryptPin(pin)),
-    history: await Promise.all(pin.history.map(decryptHistory)),
-  };
+  return decryptPinWithHistory(await request<StoredWithHistory>(`/orders/${id}`));
 }
 
 /**

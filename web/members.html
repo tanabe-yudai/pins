@@ -22,6 +22,15 @@
         </form>
 
         <ul id="memberList" class="member-list"></ul>
+
+        <form id="useCaseForm" class="use-case-form card" hidden>
+            <label for="useCaseSelect">店舗の用途</label>
+            <div class="invite-fields">
+                <select id="useCaseSelect"></select>
+                <button type="submit" class="btn-primary">変更</button>
+            </div>
+            <p class="invite-note">用途ごとに記録を分けて保存します。変更すると今の用途の記録は表示されなくなりますが、元に戻すとまた表示されます。</p>
+        </form>
     </div>
 
     <script type="module" src="/src/pages/members.ts"></script>

@@ -3,19 +3,18 @@
  */
 import { initMap, createPinMarker, createPinPopup } from '../lib/map';
 import type { MapMarker, MapView } from '../lib/plugin';
-import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById, showEmptyState } from '../lib/utils';
-import { confirmAndDeletePin } from '../lib/pins';
+import { confirmAndDeletePin, loadListedPins } from '../lib/pins';
 import { AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initPage } from '../lib/page';
 import { getUseCase } from '../lib/useCase';
-import type { Pin } from '../types';
+import type { ListedPin } from '../types';
 
 // State
 let map: MapView;
-let allPins: Pin[] = [];
+let allPins: ListedPin[] = [];
 let currentFilter: string = 'all';
 let markers: MapMarker[] = [];
 
@@ -24,7 +23,7 @@ let markers: MapMarker[] = [];
  */
 async function loadPins(): Promise<void> {
   try {
-    allPins = await api.getPins();
+    allPins = await loadListedPins();
     displayPins();
     displayMap();
   } catch (error) {
@@ -36,7 +35,7 @@ async function loadPins(): Promise<void> {
 /**
  * Pins that match the current filter, in display order
  */
-function getFilteredPins(): Pin[] {
+function getFilteredPins(): ListedPin[] {
   return allPins
     .filter(pin => currentFilter === 'all' || pin.status === currentFilter)
     .sort(getUseCase().compare);

@@ -9,6 +9,7 @@ import { getElementById, formatDate, showEmptyState } from '../lib/utils';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initPage } from '../lib/page';
 import { getUseCase } from '../lib/useCase';
+import type { User } from '../lib/auth';
 import type { PinWithHistory } from '../types';
 
 // Get pin ID from URL
@@ -17,6 +18,8 @@ const pinId = urlParams.get('id');
 
 // Store current pin data to avoid redundant API calls
 let currentPin: PinWithHistory | null = null;
+
+let user: User;
 
 /**
  * Load pin details
@@ -103,8 +106,22 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
       <div id="map" style="height: 400px; margin-top: 1rem;"></div>
     </div>
 
+    ${
+      useCase.entryForm
+        ? `
     <div class="detail-section">
-      <h3>ステータス履歴</h3>
+      <h3>${useCase.entryForm.title}</h3>
+      <form id="entryForm">
+        ${useCase.entryForm.html}
+        <button type="submit" class="btn-primary">記録する</button>
+      </form>
+    </div>
+    `
+        : ''
+    }
+
+    <div class="detail-section">
+      <h3>${useCase.words.history}</h3>
       <div id="historyList"></div>
     </div>
   `;
@@ -118,6 +135,11 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
   // Add event listener to delete button
   const deleteButton = getElementById<HTMLButtonElement>('deleteButton');
   deleteButton.addEventListener('click', handleDeletePin);
+
+  if (useCase.entryForm) {
+    useCase.entryForm.reset(user);
+    getElementById('entryForm').addEventListener('submit', handleAddEntry);
+  }
 
   // Initialize map and add marker (only if coordinates are not default 0,0)
   if (pin.lat !== 0 && pin.lng !== 0) {
@@ -140,7 +162,8 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
   }
 
   // Display history
-  const historyHtml = pin.history
+  const history = useCase.arrangeHistory?.(pin.history) ?? pin.history;
+  const historyHtml = history
     .map(
       item => `
       <div class="history-item">
@@ -175,6 +198,29 @@ function openNavigationForPin(): void {
 }
 
 /**
+ * Add an entry to the history with the form of the use case
+ */
+async function handleAddEntry(e: Event): Promise<void> {
+  e.preventDefault();
+  const { entryForm } = getUseCase();
+  if (!entryForm || !pinId) return;
+
+  const { status, contents } = entryForm.read();
+  const button = (e.target as HTMLFormElement).querySelector('button')!;
+  button.disabled = true;
+  try {
+    await api.updateStatus(pinId, status, contents);
+  } catch (error) {
+    console.error('Error adding entry:', error);
+    toast.error('記録に失敗しました');
+    button.disabled = false;
+    return;
+  }
+  toast.success('記録しました');
+  await loadPinDetail();
+}
+
+/**
  * Delete the pin and go back to the list
  */
 async function handleDeletePin(): Promise<void> {
@@ -187,7 +233,7 @@ async function handleDeletePin(): Promise<void> {
  * Initialize page
  */
 async function init(): Promise<void> {
-  await initPage(useCase => useCase.titles.detail);
+  ({ user } = await initPage(useCase => useCase.titles.detail));
   getElementById('backLink').textContent = `← ${getUseCase().words.item}一覧に戻る`;
 
   loadPinDetail();
