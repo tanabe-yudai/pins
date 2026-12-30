@@ -3,10 +3,16 @@
  */
 import db from '../config/database';
 
-/** ID of the store key, or null until a browser has set one up */
-export async function findKeyId(): Promise<string | null> {
-  const result = await db.query<{ key_id: string | null }>('SELECT key_id FROM store');
-  return result.rows[0].key_id;
+export interface Store {
+  /** ID of the store key, or null until a browser has set one up */
+  key_id: string | null;
+  /** ID of a use case (see plugin.ts) */
+  use_case: string;
+}
+
+export async function findStore(): Promise<Store> {
+  const result = await db.query<Store>('SELECT key_id, use_case FROM store');
+  return result.rows[0];
 }
 
 /** Register the ID of the store key. Returns false if the store already has a key */

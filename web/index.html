@@ -10,10 +10,10 @@
     <div class="container">
         <div class="layout">
             <div class="form-section">
-                <h2>配達先登録</h2>
+                <h2 id="heading"></h2>
                 <form id="orderForm">
                     <div class="form-group">
-                        <label for="customerName">お客様名</label>
+                        <label for="customerName" id="personLabel"></label>
                         <input type="text" id="customerName" maxlength="100" placeholder="例: 田中様">
                     </div>
 
@@ -23,15 +23,7 @@
                         <small>地図をクリックすると住所に自動入力されます</small>
                     </div>
 
-                    <div class="form-group">
-                        <label for="amount">金額 (円)</label>
-                        <input type="number" id="amount" min="0" placeholder="1500">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="eta">配達予定時刻</label>
-                        <input type="datetime-local" id="eta">
-                    </div>
+                    <div id="useCaseFields"></div>
 
                     <div class="form-group">
                         <label for="note">備考</label>

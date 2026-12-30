@@ -1,59 +1,60 @@
 /**
  * Detail page (detail.html)
  */
-import { initMap, createOrderMarker, createTextPopup, openNavigation } from '../lib/map';
+import { initMap, createPinMarker, createTextPopup, openNavigation } from '../lib/map';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
-import { confirmAndDeleteOrder } from '../lib/orders';
-import { getElementById, formatCurrency, formatDate, showEmptyState } from '../lib/utils';
-import { APP_LABELS, STATUS_LABELS } from '../lib/config';
+import { confirmAndDeletePin } from '../lib/pins';
+import { getElementById, formatDate, showEmptyState } from '../lib/utils';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initPage } from '../lib/page';
-import type { OrderWithHistory } from '../types';
+import { getUseCase } from '../lib/useCase';
+import type { PinWithHistory } from '../types';
 
-// Get order ID from URL
+// Get pin ID from URL
 const urlParams = new URLSearchParams(window.location.search);
-const orderId = urlParams.get('id');
+const pinId = urlParams.get('id');
 
-// Store current order data to avoid redundant API calls
-let currentOrder: OrderWithHistory | null = null;
+// Store current pin data to avoid redundant API calls
+let currentPin: PinWithHistory | null = null;
 
 /**
- * Load order details
+ * Load pin details
  */
-async function loadOrderDetail(): Promise<void> {
-  if (!orderId) {
+async function loadPinDetail(): Promise<void> {
+  if (!pinId) {
     window.location.href = 'orders.html';
     return;
   }
 
   try {
-    currentOrder = await api.getOrder(orderId);
-    await displayOrderDetail(currentOrder);
+    currentPin = await api.getPin(pinId);
+    await displayPinDetail(currentPin);
   } catch (error) {
-    console.error('Error loading order:', error);
-    toast.error('案件の読み込みに失敗しました');
+    console.error('Error loading pin:', error);
+    toast.error(`${getUseCase().words.item}の読み込みに失敗しました`);
     window.location.href = 'orders.html';
   }
 }
 
 /**
- * Display order details
+ * Display pin details
  */
-async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
+async function displayPinDetail(pin: PinWithHistory): Promise<void> {
+  const useCase = getUseCase();
   const detailHtml = `
     <div class="detail-section">
       <div class="detail-header">
-        <h2>案件 #${order.id}</h2>
-        <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
+        <h2>${useCase.words.item} #${pin.id}</h2>
+        <span class="status-badge ${pin.status}">${useCase.statuses[pin.status]?.label ?? pin.status}</span>
       </div>
 
       ${
-        order.customer_name
+        pin.customer_name
           ? `
       <div class="detail-row">
-        <div class="detail-label">お客様名</div>
-        <div class="detail-value">${order.customer_name}</div>
+        <div class="detail-label">${useCase.words.person}</div>
+        <div class="detail-value">${pin.customer_name}</div>
       </div>
       `
           : ''
@@ -61,25 +62,17 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
 
       <div class="detail-row">
         <div class="detail-label">住所</div>
-        <div class="detail-value">${order.address}</div>
+        <div class="detail-value">${pin.address}</div>
       </div>
 
-      <div class="detail-row">
-        <div class="detail-label">金額</div>
-        <div class="detail-value">${formatCurrency(order.amount)}</div>
-      </div>
-
-      <div class="detail-row">
-        <div class="detail-label">配達予定時刻</div>
-        <div class="detail-value">${formatDate(order.eta)}</div>
-      </div>
+      ${useCase.detailHtml(pin)}
 
       ${
-        order.note
+        pin.note
           ? `
         <div class="detail-row">
           <div class="detail-label">備考</div>
-          <div class="detail-value">${order.note}</div>
+          <div class="detail-value">${pin.note}</div>
         </div>
       `
           : ''
@@ -87,12 +80,12 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
 
       <div class="detail-row">
         <div class="detail-label">作成日時</div>
-        <div class="detail-value">${formatDate(order.created_at)}</div>
+        <div class="detail-value">${formatDate(pin.created_at)}</div>
       </div>
 
       <div class="detail-row">
         <div class="detail-label">更新日時</div>
-        <div class="detail-value">${formatDate(order.updated_at)}</div>
+        <div class="detail-value">${formatDate(pin.updated_at)}</div>
       </div>
 
       <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem;">
@@ -120,24 +113,24 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
 
   // Add event listener to navigation button
   const navButton = getElementById<HTMLButtonElement>('navButton');
-  navButton.addEventListener('click', openNavigationForOrder);
+  navButton.addEventListener('click', openNavigationForPin);
 
   // Add event listener to delete button
   const deleteButton = getElementById<HTMLButtonElement>('deleteButton');
-  deleteButton.addEventListener('click', handleDeleteOrder);
+  deleteButton.addEventListener('click', handleDeletePin);
 
   // Initialize map and add marker (only if coordinates are not default 0,0)
-  if (order.lat !== 0 && order.lng !== 0) {
+  if (pin.lat !== 0 && pin.lng !== 0) {
     try {
-      const map = await initMap('map', { center: { lat: order.lat, lng: order.lng }, zoom: 15 });
-      const marker = createOrderMarker(order, map, { radius: 12 });
-      marker.addPopup(createTextPopup(order.address), 'now');
+      const map = await initMap('map', { center: { lat: pin.lat, lng: pin.lng }, zoom: 15 });
+      const marker = createPinMarker(pin, map, { radius: 12 });
+      marker.addPopup(createTextPopup(pin.address), 'now');
     } catch (error) {
       console.error('Error initializing map:', error);
       toast.error('地図の初期化に失敗しました');
     }
   } else {
-    // Hide map for address-only orders (coordinates are 0,0)
+    // Hide map for address-only pins (coordinates are 0,0)
     const mapElement = getElementById('map');
     mapElement.style.display = 'none';
     const mapSection = mapElement.parentElement;
@@ -147,34 +140,18 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
   }
 
   // Display history
-  const historyHtml = order.history
-    .map(item => {
-      const change =
-        item.received_amount && order.amount ? item.received_amount - order.amount : null;
-      return `
+  const historyHtml = pin.history
+    .map(
+      item => `
       <div class="history-item">
         <div class="history-status">
-          <span class="status-badge ${item.status}">${STATUS_LABELS[item.status]}</span>
+          <span class="status-badge ${item.status}">${useCase.statuses[item.status]?.label ?? item.status}</span>
         </div>
-        ${item.note ? `<div style="margin-top: 0.5rem;">${item.note}</div>` : ''}
-        ${
-          item.received_amount
-            ? `
-        <div style="margin-top: 0.5rem; padding: 0.5rem; background: #f0f8ff; border-radius: 4px;">
-          <div style="font-size: 0.9rem; color: #555;">💴 受取金額: ¥${item.received_amount.toLocaleString()}</div>
-          ${
-            change !== null
-              ? `<div style="font-size: 0.9rem; font-weight: 600; color: ${change >= 0 ? '#27ae60' : '#e74c3c'};">お釣り: ¥${change.toLocaleString()}</div>`
-              : ''
-          }
-        </div>
-        `
-            : ''
-        }
+        ${useCase.historyHtml(item, pin)}
         <div class="history-time">${formatDate(item.changed_at)}</div>
       </div>
-    `;
-    })
+    `
+    )
     .join('');
 
   const historyList = getElementById('historyList');
@@ -186,22 +163,22 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
 }
 
 /**
- * Open navigation - uses stored order data to avoid redundant API call
+ * Open navigation - uses stored pin data to avoid redundant API call
  */
-function openNavigationForOrder(): void {
-  if (currentOrder) {
-    // Use address for navigation (works for both address-only and coordinate orders)
-    openNavigation(currentOrder.address);
+function openNavigationForPin(): void {
+  if (currentPin) {
+    // Use address for navigation (works for both address-only and coordinate pins)
+    openNavigation(currentPin.address);
   } else {
     toast.warning('注文情報の読み込み中です。しばらくお待ちください。');
   }
 }
 
 /**
- * Delete the order and go back to the list
+ * Delete the pin and go back to the list
  */
-async function handleDeleteOrder(): Promise<void> {
-  if (orderId && (await confirmAndDeleteOrder(orderId))) {
+async function handleDeletePin(): Promise<void> {
+  if (pinId && (await confirmAndDeletePin(pinId))) {
     window.location.href = 'orders.html';
   }
 }
@@ -210,9 +187,10 @@ async function handleDeleteOrder(): Promise<void> {
  * Initialize page
  */
 async function init(): Promise<void> {
-  await initPage(APP_LABELS.pageOrderDetail);
+  await initPage(useCase => useCase.titles.detail);
+  getElementById('backLink').textContent = `← ${getUseCase().words.item}一覧に戻る`;
 
-  loadOrderDetail();
+  loadPinDetail();
 }
 
 // Initialize when DOM is ready

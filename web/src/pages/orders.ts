@@ -1,76 +1,75 @@
 /**
- * Orders list page (orders.html)
+ * List page (orders.html)
  */
-import { initMap, createOrderMarker, createOrderPopup } from '../lib/map';
+import { initMap, createPinMarker, createPinPopup } from '../lib/map';
 import type { MapMarker, MapView } from '../lib/plugin';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
-import { getElementById, formatCurrency, formatDate, showEmptyState } from '../lib/utils';
-import { confirmAndDeleteOrder, sortOrders } from '../lib/orders';
-import { APP_LABELS, STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
+import { getElementById, showEmptyState } from '../lib/utils';
+import { confirmAndDeletePin } from '../lib/pins';
+import { AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initPage } from '../lib/page';
-import type { Order } from '../types';
+import { getUseCase } from '../lib/useCase';
+import type { Pin } from '../types';
 
 // State
 let map: MapView;
-let allOrders: Order[] = [];
+let allPins: Pin[] = [];
 let currentFilter: string = 'all';
 let markers: MapMarker[] = [];
 
 /**
- * Load orders from API
+ * Load pins from API
  */
-async function loadOrders(): Promise<void> {
+async function loadPins(): Promise<void> {
   try {
-    allOrders = await api.getOrders();
-    displayOrders();
+    allPins = await api.getPins();
+    displayPins();
     displayMap();
   } catch (error) {
-    console.error('Error loading orders:', error);
-    toast.error('案件の読み込みに失敗しました');
+    console.error('Error loading pins:', error);
+    toast.error(`${getUseCase().words.item}の読み込みに失敗しました`);
   }
 }
 
 /**
- * Orders that match the current filter, in display order
+ * Pins that match the current filter, in display order
  */
-function getFilteredOrders(): Order[] {
-  return sortOrders(
-    currentFilter === 'all' ? allOrders : allOrders.filter(order => order.status === currentFilter)
-  );
+function getFilteredPins(): Pin[] {
+  return allPins
+    .filter(pin => currentFilter === 'all' || pin.status === currentFilter)
+    .sort(getUseCase().compare);
 }
 
 /**
- * Display orders list
+ * Display the list
  */
-function displayOrders(): void {
-  const filteredOrders = getFilteredOrders();
+function displayPins(): void {
+  const filteredPins = getFilteredPins();
   const ordersList = getElementById('ordersList');
+  const useCase = getUseCase();
 
-  if (filteredOrders.length === 0) {
-    showEmptyState(ordersList, '案件がありません');
+  if (filteredPins.length === 0) {
+    showEmptyState(ordersList, `${useCase.words.item}がありません`);
     return;
   }
 
-  const html = filteredOrders
+  const html = filteredPins
     .map(
-      order => `
-      <div class="order-card status-${order.status}" data-order-id="${order.id}">
+      pin => `
+      <div class="order-card status-${pin.status}" data-order-id="${pin.id}">
         <div class="order-header">
-          <span class="order-id">#${order.id}</span>
+          <span class="order-id">#${pin.id}</span>
           <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
-            <button class="btn-delete" data-delete="${order.id}" title="削除" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; color: #dc3545; padding: 0.25rem;">🗑️</button>
+            <span class="status-badge ${pin.status}">${useCase.statuses[pin.status]?.label ?? pin.status}</span>
+            <button class="btn-delete" data-delete="${pin.id}" title="削除" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; color: #dc3545; padding: 0.25rem;">🗑️</button>
           </div>
         </div>
-        ${order.customer_name ? `<div style="font-weight: 600; font-size: 1.1rem; margin-bottom: 0.25rem;">${order.customer_name}</div>` : ''}
-        <div class="order-address">${order.address}</div>
-        <div class="order-meta">
-          <span>💰 ${formatCurrency(order.amount)}</span>
-          <span>🕐 ${formatDate(order.eta)}</span>
-        </div>
-        ${order.note ? `<div style="margin-top: 0.5rem; font-size: 0.9rem; color: #777;">📝 ${order.note}</div>` : ''}
+        ${pin.customer_name ? `<div style="font-weight: 600; font-size: 1.1rem; margin-bottom: 0.25rem;">${pin.customer_name}</div>` : ''}
+        <div class="order-address">${pin.address}</div>
+        <div class="order-meta">${useCase.summaryHtml(pin)}</div>
+        ${pin.note ? `<div style="margin-top: 0.5rem; font-size: 0.9rem; color: #777;">📝 ${pin.note}</div>` : ''}
       </div>
     `
     )
@@ -97,8 +96,8 @@ function displayOrders(): void {
     button.addEventListener('click', async e => {
       e.stopPropagation();
       const orderId = button.getAttribute('data-delete');
-      if (orderId && (await confirmAndDeleteOrder(orderId))) {
-        await loadOrders();
+      if (orderId && (await confirmAndDeletePin(orderId))) {
+        await loadPins();
       }
     });
   });
@@ -112,20 +111,40 @@ function displayMap(): void {
   markers.forEach(marker => marker.remove());
   markers = [];
 
-  const filteredOrders = getFilteredOrders();
+  const filteredPins = getFilteredPins();
 
-  // Add markers for each order
-  filteredOrders.forEach(order => {
-    const marker = createOrderMarker(order, map);
-    const popup = createOrderPopup(order, { onDetailClick: () => goToDetail(String(order.id)) });
+  // Add markers for each pin
+  filteredPins.forEach(pin => {
+    const marker = createPinMarker(pin, map);
+    const popup = createPinPopup(pin, { onDetailClick: () => goToDetail(String(pin.id)) });
     marker.addPopup(popup, 'on-click');
     markers.push(marker);
   });
 
   // Show all markers
   if (markers.length > 0) {
-    map.showAll(filteredOrders.map(order => ({ lat: order.lat, lng: order.lng })));
+    map.showAll(filteredPins.map(pin => ({ lat: pin.lat, lng: pin.lng })));
   }
+}
+
+/**
+ * Display a filter button for each status
+ */
+function displayFilters(): void {
+  const labels = Object.entries(getUseCase().statuses).map(([status, { label }]) => [
+    status,
+    label,
+  ]);
+  const buttons = [['all', '全て'], ...labels].map(([status, label]) => {
+    const button = document.createElement('button');
+    button.className = 'filter-btn';
+    button.dataset.status = status;
+    button.textContent = label;
+    button.addEventListener('click', () => handleFilterChange(status));
+    return button;
+  });
+  buttons[0].classList.add('active');
+  getElementById('filters').replaceChildren(...buttons);
 }
 
 /**
@@ -133,7 +152,7 @@ function displayMap(): void {
  */
 function handleFilterChange(status: string): void {
   currentFilter = status;
-  displayOrders();
+  displayPins();
   displayMap();
 
   // Update active filter button
@@ -154,27 +173,19 @@ function goToDetail(orderId: string): void {
  * Initialize page
  */
 async function init(): Promise<void> {
-  await initPage(APP_LABELS.pageOrderList);
+  await initPage(useCase => useCase.titles.list);
+  getElementById('heading').textContent = `${getUseCase().words.item}一覧`;
+  displayFilters();
 
   try {
     // Initialize map
     map = await initMap('map');
 
-    // Set up filter buttons
-    document.querySelectorAll('.filter-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const status = btn.getAttribute('data-status');
-        if (status) {
-          handleFilterChange(status);
-        }
-      });
-    });
-
     // Initial load
-    loadOrders();
+    loadPins();
 
     // Auto-refresh
-    setInterval(loadOrders, AUTO_REFRESH_INTERVAL);
+    setInterval(loadPins, AUTO_REFRESH_INTERVAL);
   } catch (error) {
     console.error('Error initializing page:', error);
     toast.error('ページの初期化に失敗しました');

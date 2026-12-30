@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import db from './config/database';
-import { OrderStatus } from './types';
 
 interface SeedOrder {
   address: string;
@@ -9,7 +8,7 @@ interface SeedOrder {
   amount: number;
   eta: string;
   duration: number;
-  status: OrderStatus;
+  status: string;
   note: string;
 }
 

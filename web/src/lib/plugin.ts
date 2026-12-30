@@ -10,7 +10,8 @@ import type { User } from './auth';
 import { getRuntimeConfig } from './config';
 import type { toast } from './toast';
 import { googleMaps } from '../plugins/googleMaps';
-import type { Coordinate } from '../types';
+import { delivery } from '../plugins/delivery';
+import type { Coordinate, HistoryEntry, Pin } from '../types';
 
 /** What the app offers to a plugin */
 export interface WebCore {
@@ -58,6 +59,45 @@ export interface MapProvider {
   errorHint?: string;
 }
 
+/**
+ * What the pins of a store are for, such as deliveries. The API needs its counterpart (see
+ * api/src/plugin.ts). C is what it adds to the contents of a pin, and H the contents of a
+ * history entry. Both are stored encrypted.
+ *
+ * HTML that the methods return is sanitized before use.
+ */
+export interface UseCase<C extends object = object, H extends object = object> {
+  /** The same as in the API */
+  id: string;
+  /** In the order of the filter buttons. The CSS class of a badge is the key */
+  statuses: Record<string, { label: string; color: string }>;
+  /** Words for the texts of the pages */
+  words: {
+    /** A pin in a list, such as 案件 */
+    item: string;
+    /** The place it marks, such as 配達先 */
+    place: string;
+    /** The person there, such as お客様名 */
+    person: string;
+  };
+  /** Titles in the browser tab */
+  titles: { register: string; list: string; detail: string };
+  /** Pages of its own, for the navbar */
+  links?: { href: string; label: string }[];
+  /** Inputs of the registration form, between the address and the note */
+  form: { html: string; reset(): void; read(): C };
+  /** Order of the list */
+  compare(a: Pin<C>, b: Pin<C>): number;
+  /** Line below the address in the list */
+  summaryHtml(pin: Pin<C>): string;
+  /** End of the popup on the map */
+  popupHtml(pin: Pin<C>): string;
+  /** Rows below the address on the detail page */
+  detailHtml(pin: Pin<C>): string;
+  /** Contents of a history entry */
+  historyHtml(entry: HistoryEntry<H>, pin: Pin<C>): string;
+}
+
 export interface WebPlugin {
   /** Runs on every page after login, before anything about the store is loaded */
   init?(core: WebCore): Promise<void> | void;
@@ -67,6 +107,8 @@ export interface WebPlugin {
   memberLinkParams?(): Record<string, string>;
   /** Content of plugin.html */
   page?: { title: string; render(container: HTMLElement, core: WebCore): Promise<void> | void };
+  /** Each store has one of these */
+  useCases?: UseCase[];
   /** Shows the maps, instead of Google Maps */
   map?: MapProvider;
 }
@@ -75,7 +117,7 @@ export interface WebPlugin {
  * All plugins. Where only one can apply, the first that provides it does.
  * Those that come with the app are last, so that others can replace them.
  */
-export const plugins: WebPlugin[] = [googleMaps];
+export const plugins: WebPlugin[] = [googleMaps, delivery];
 
 /** Load the plugins. Rejects if one cannot be loaded: the app needs it then */
 export async function loadPlugins(): Promise<void> {

@@ -3,8 +3,8 @@
  */
 import {
   initMap,
-  createOrderMarker,
-  createOrderPopup,
+  createPinMarker,
+  createPinPopup,
   createTextPopup,
   getMapProvider,
   reverseGeocode,
@@ -14,9 +14,10 @@ import type { MapMarker, MapView } from '../lib/plugin';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
-import { APP_LABELS } from '../lib/config';
 import { initPage } from '../lib/page';
-import type { Coordinate, Order, CreateOrderRequest } from '../types';
+import { setSanitizedContent } from '../lib/sanitize';
+import { getUseCase } from '../lib/useCase';
+import type { Coordinate, PlaceContents } from '../types';
 
 // State
 let map: MapView;
@@ -26,25 +27,25 @@ let currentLocationMarker: MapMarker | null = null;
 let selectedCoordinates: Coordinate | null = null;
 
 /**
- * Load existing orders on map
+ * Load existing pins on map
  */
-async function loadOrders(): Promise<void> {
+async function loadPins(): Promise<void> {
   try {
-    const orders = await api.getOrders();
+    const pins = await api.getPins();
 
     // Clear existing markers
     markers.forEach(marker => marker.remove());
     markers = [];
 
-    // Add markers for each order
-    orders.forEach((order: Order) => {
-      const marker = createOrderMarker(order, map, { radius: 8 });
-      marker.addPopup(createOrderPopup(order), 'on-click');
+    // Add markers for each pin
+    pins.forEach(pin => {
+      const marker = createPinMarker(pin, map, { radius: 8 });
+      marker.addPopup(createPinPopup(pin), 'on-click');
       markers.push(marker);
     });
   } catch (error) {
-    console.error('Error loading orders:', error);
-    toast.error('案件の読み込みに失敗しました');
+    console.error('Error loading pins:', error);
+    toast.error(`${getUseCase().words.item}の読み込みに失敗しました`);
   }
 }
 
@@ -129,6 +130,7 @@ async function handleGetCurrentLocation(): Promise<void> {
  */
 async function handleFormSubmit(e: Event): Promise<void> {
   e.preventDefault();
+  const { form, words } = getUseCase();
 
   const address = getElementById<HTMLInputElement>('address').value.trim();
 
@@ -138,27 +140,23 @@ async function handleFormSubmit(e: Event): Promise<void> {
   }
 
   if (!selectedCoordinates) {
-    toast.warning('地図をクリックして配達先の位置を指定してください');
+    toast.warning(`地図をクリックして${words.place}の位置を指定してください`);
     return;
   }
 
-  const amountStr = getElementById<HTMLInputElement>('amount').value.trim();
-
-  const formData: CreateOrderRequest = {
+  const contents: PlaceContents = {
     customer_name: getElementById<HTMLInputElement>('customerName').value.trim() || null,
     address,
-    lat: selectedCoordinates.lat,
-    lng: selectedCoordinates.lng,
-    amount: amountStr !== '' ? parseInt(amountStr) : null,
-    eta: getElementById<HTMLInputElement>('eta').value || null,
+    ...selectedCoordinates,
+    ...form.read(),
     note: getElementById<HTMLTextAreaElement>('note').value || null,
   };
 
   try {
-    await api.createOrder(formData);
-    toast.success('案件を登録しました');
+    await api.createPin(contents);
+    toast.success(`${words.item}を登録しました`);
     getElementById<HTMLFormElement>('orderForm').reset();
-    setDefaultETA();
+    form.reset();
 
     // Clear selected coordinates
     selectedCoordinates = null;
@@ -169,33 +167,22 @@ async function handleFormSubmit(e: Event): Promise<void> {
       tempMarker = null;
     }
 
-    loadOrders();
+    loadPins();
   } catch (error) {
-    console.error('Error creating order:', error);
-    toast.error('案件の登録に失敗しました');
+    console.error('Error creating pin:', error);
+    toast.error(`${words.item}の登録に失敗しました`);
   }
-}
-
-/**
- * Set default ETA to 30 minutes from now
- */
-function setDefaultETA(): void {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() + 30);
-  // Use local timezone components (toISOString() returns UTC which causes offset in JST)
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  getElementById<HTMLInputElement>('eta').value = `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
 /**
  * Initialize page
  */
 async function init(): Promise<void> {
-  await initPage(APP_LABELS.pageMapRegister);
+  await initPage(useCase => useCase.titles.register);
+  const { words, form } = getUseCase();
+  getElementById('heading').textContent = `${words.place}登録`;
+  getElementById('personLabel').textContent = words.person;
+  setSanitizedContent(getElementById('useCaseFields'), form.html);
 
   try {
     // Try to get current location for initial map center
@@ -235,8 +222,8 @@ async function init(): Promise<void> {
     map.addButton(locationButton);
 
     // Initial setup
-    setDefaultETA();
-    loadOrders();
+    form.reset();
+    loadPins();
   } catch (error) {
     console.error('Error initializing map:', error);
     toast.error(`地図の初期化に失敗しました。${getMapProvider().errorHint ?? ''}`);

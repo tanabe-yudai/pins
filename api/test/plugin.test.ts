@@ -78,6 +78,38 @@ describe('plugin with several stores', () => {
     }
   });
 
+  it('keeps the statuses and pins of use cases apart', async () => {
+    const { default: db, runInSchema } = database;
+    const setUseCase = (id: string): Promise<unknown> =>
+      runInSchema('store_b', () => db.query('UPDATE store SET use_case = $1', [id]));
+    const request = (method: string, url: string, body?: object): Promise<ApiResponse> =>
+      requestIn('store_b', hanako, method, url, body);
+    const encrypted_data = fakeEncrypted('survey');
+
+    await setUseCase('survey');
+    assert.equal((await request('GET', '/store')).body.use_case, 'survey');
+    assert.deepEqual((await request('GET', '/orders')).body, []);
+    const { body: pin } = await request('POST', '/orders', { encrypted_data });
+    assert.equal(pin.status, 'open');
+    const setStatus = async (status: string): Promise<number> =>
+      (await request('PATCH', `/orders/${pin.id}/status`, { status })).status;
+    assert.equal(await setStatus('closed'), 200);
+    assert.equal(await setStatus('delivering'), 400);
+
+    await setUseCase('delivery');
+    assert.equal((await request('GET', '/orders')).body.length, 20);
+    for (const [method, url, body] of [
+      ['GET', ''],
+      ['PUT', '', { encrypted_data }],
+      ['PUT', '/encryption', { encrypted_data, history: [] }],
+      ['PATCH', '/status', { status: 'pending' }],
+      ['DELETE', ''],
+    ] as [string, string, object?][]) {
+      const res = await request(method, `/orders/${pin.id}${url}`, body);
+      assert.equal(res.status, 404, `${method} ${url}`);
+    }
+  });
+
   it('does not leave a connection in the schema of an earlier query', async () => {
     const { default: db, runInSchema, withTransaction } = database;
     const schema = async (): Promise<string> =>

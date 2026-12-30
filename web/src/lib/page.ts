@@ -6,9 +6,10 @@ import { auth } from './auth';
 import { requireAuth } from './authGuard';
 import { initSiteTitle } from './config';
 import { requireStoreKey, takeLinkParams } from './keyGate';
-import { loadPlugins, plugins, type WebCore } from './plugin';
+import { loadPlugins, plugins, type UseCase, type WebCore } from './plugin';
 import { initTheme, toggleTheme } from './theme';
 import { toast } from './toast';
+import { getUseCase, setUseCase } from './useCase';
 import { getElementById } from './utils';
 
 interface PageOptions {
@@ -24,16 +25,33 @@ function showFatalError(error: Error): never {
   throw error;
 }
 
+/** Show the title and the links of the use case */
+function showUseCase(title: string | ((useCase: UseCase) => string)): void {
+  const useCase = getUseCase();
+  if (typeof title === 'function') initSiteTitle(title(useCase));
+
+  getElementById('listLink').textContent = `${useCase.words.item}一覧`;
+  const links = (useCase.links ?? []).map(({ href, label }) => {
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = label;
+    if (window.location.pathname.endsWith(`/${href}`)) link.className = 'active';
+    return link;
+  });
+  getElementById('membersLink').before(...links);
+}
+
 /**
- * Initialize theme, title, plugins and navbar, and unlock the store key.
+ * Initialize theme, title, plugins, use case and navbar, and unlock the store key.
+ * @param title - Title, or how to get it from the use case
  * Rejects after redirecting to the login page if the user is not authenticated.
  */
 export async function initPage(
-  title: string,
+  title: string | ((useCase: UseCase) => string),
   { needsStoreKey = true, needsStore = true }: PageOptions = {}
 ): Promise<WebCore> {
   initTheme();
-  initSiteTitle(title);
+  initSiteTitle(typeof title === 'string' ? title : '');
   getElementById('themeToggle').addEventListener('click', toggleTheme);
 
   const user = await requireAuth();
@@ -49,6 +67,12 @@ export async function initPage(
 
   if (needsStore) {
     const store = await api.getStore().catch(showFatalError);
+    try {
+      setUseCase(store.use_case);
+    } catch (error) {
+      showFatalError(error as Error);
+    }
+    showUseCase(title);
     getElementById('membersLink').hidden = store.role !== 'admin';
     if (needsStoreKey) await requireStoreKey(store, core.linkParams.get('key'));
   }

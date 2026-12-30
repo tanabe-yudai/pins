@@ -10,6 +10,7 @@ import { RequestHandler, Router } from 'express';
 import db, { runInSchema, withTransaction } from './config/database';
 import { env } from './config/env';
 import { AppError } from './middleware/errorHandler';
+import delivery from './plugins/delivery';
 import { createInvitation } from './repositories/invitations';
 import { User } from './types';
 import { asyncHandler } from './utils/asyncHandler';
@@ -26,7 +27,18 @@ const core = {
 /** What the app offers to a plugin */
 export type Core = typeof core;
 
+/** What the pins of a store are for, such as deliveries */
+export interface UseCase {
+  /** Stored in the database, so it must never change */
+  id: string;
+  /** Statuses that a pin can have. New pins get the first one */
+  statuses: readonly string[];
+}
+
 export interface Plugin {
+  /** Each store has one of these. The pages need its counterpart (see web/src/lib/plugin.ts) */
+  useCases?: UseCase[];
+
   /** Routes under /api for logged-in users. They do not belong to a store */
   routes?: Router;
 
@@ -54,6 +66,11 @@ function loadPlugin(path: string): Plugin {
 
 /**
  * All plugins. Where only one can apply, the first that provides it does.
+ * Those that come with the app are last, so that others can replace them.
  * A plugin that fails to load stops the server.
  */
-export const plugins: Plugin[] = env.pluginPaths.map(loadPlugin);
+export const plugins: Plugin[] = [...env.pluginPaths.map(loadPlugin), delivery(core)];
+
+/** Get a use case by its ID */
+export const getUseCase = (id: string): UseCase | undefined =>
+  plugins.flatMap(plugin => plugin.useCases ?? []).find(useCase => useCase.id === id);
