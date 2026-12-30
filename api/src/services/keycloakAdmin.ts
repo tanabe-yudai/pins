@@ -2,7 +2,8 @@
  * Keycloak Admin REST API Service
  * Uses admin credentials to manage users via Keycloak Admin API
  */
-import axios from 'axios';
+import axios, { AxiosInstance } from 'axios';
+import { env } from '../config/env';
 
 interface KeycloakUser {
   id: string;
@@ -12,102 +13,64 @@ interface KeycloakUser {
 }
 
 /**
- * Get the Keycloak internal base URL from OIDC_ISSUER_URL
- * e.g., "http://keycloak:8080/realms/suzukiya" -> "http://keycloak:8080"
+ * Split the issuer URL into server and realm
+ * e.g., "http://keycloak:8080/realms/suzukiya" -> "http://keycloak:8080" and "suzukiya"
  */
-function getKeycloakBaseUrl(): string {
-  const issuerUrl = process.env.OIDC_ISSUER_URL;
+function parseIssuerUrl(): { baseUrl: string; realm: string } {
+  const { issuerUrl } = env.oidc;
   if (!issuerUrl) {
     throw new Error('OIDC_ISSUER_URL is not configured');
   }
-  const url = new URL(issuerUrl);
-  return `${url.protocol}//${url.host}`;
-}
-
-/**
- * Get the realm name from OIDC_ISSUER_URL
- * e.g., "http://keycloak:8080/realms/suzukiya" -> "suzukiya"
- */
-function getRealmName(): string {
-  const issuerUrl = process.env.OIDC_ISSUER_URL;
-  if (!issuerUrl) {
-    throw new Error('OIDC_ISSUER_URL is not configured');
-  }
-  const match = issuerUrl.match(/\/realms\/([^/]+)$/);
-  if (!match) {
+  const realm = issuerUrl.match(/\/realms\/([^/]+)$/)?.[1];
+  if (!realm) {
     throw new Error('Cannot extract realm name from OIDC_ISSUER_URL');
   }
-  return match[1];
+  return { baseUrl: new URL(issuerUrl).origin, realm };
 }
 
 /**
- * Obtain an admin access token from Keycloak's master realm
+ * Create a client for the realm's Admin API, authorized with a token from the master realm
  */
-async function getAdminToken(): Promise<string> {
-  const baseUrl = getKeycloakBaseUrl();
-  const adminUser = process.env.KEYCLOAK_ADMIN || 'admin';
-  const adminPassword = process.env.KEYCLOAK_ADMIN_PASSWORD || 'admin';
-
+async function createAdminClient(): Promise<AxiosInstance> {
+  const { baseUrl, realm } = parseIssuerUrl();
   const response = await axios.post(
     `${baseUrl}/realms/master/protocol/openid-connect/token`,
     new URLSearchParams({
       grant_type: 'password',
       client_id: 'admin-cli',
-      username: adminUser,
-      password: adminPassword,
-    }),
-    { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      username: env.keycloakAdmin.username,
+      password: env.keycloakAdmin.password,
+    })
   );
 
-  return response.data.access_token;
-}
-
-/**
- * Find a user by username in the configured realm
- */
-async function findUserByUsername(
-  adminToken: string,
-  username: string
-): Promise<KeycloakUser | null> {
-  const baseUrl = getKeycloakBaseUrl();
-  const realm = getRealmName();
-
-  const response = await axios.get<KeycloakUser[]>(`${baseUrl}/admin/realms/${realm}/users`, {
-    params: { username, exact: true },
-    headers: { Authorization: `Bearer ${adminToken}` },
+  return axios.create({
+    baseURL: `${baseUrl}/admin/realms/${realm}`,
+    headers: { Authorization: `Bearer ${response.data.access_token}` },
   });
-
-  return response.data.length > 0 ? response.data[0] : null;
 }
 
 /**
  * Reset a user's password and remove UPDATE_PASSWORD required action
  */
 export async function changeUserPassword(username: string, newPassword: string): Promise<void> {
-  const adminToken = await getAdminToken();
+  const admin = await createAdminClient();
 
-  const user = await findUserByUsername(adminToken, username);
+  const { data: users } = await admin.get<KeycloakUser[]>('/users', {
+    params: { username, exact: true },
+  });
+  const user = users[0];
   if (!user) {
     throw new Error('ユーザーが見つかりません');
   }
 
-  const baseUrl = getKeycloakBaseUrl();
-  const realm = getRealmName();
+  // temporary: false to avoid re-triggering UPDATE_PASSWORD
+  await admin.put(`/users/${user.id}/reset-password`, {
+    type: 'password',
+    value: newPassword,
+    temporary: false,
+  });
 
-  // Set new password (temporary: false to avoid re-triggering UPDATE_PASSWORD)
-  await axios.put(
-    `${baseUrl}/admin/realms/${realm}/users/${user.id}/reset-password`,
-    { type: 'password', value: newPassword, temporary: false },
-    { headers: { Authorization: `Bearer ${adminToken}` } }
-  );
-
-  // Remove UPDATE_PASSWORD from required actions
-  const updatedActions = (user.requiredActions || []).filter(
-    action => action !== 'UPDATE_PASSWORD'
-  );
-  await axios.put(
-    `${baseUrl}/admin/realms/${realm}/users/${user.id}`,
-    { requiredActions: updatedActions },
-    { headers: { Authorization: `Bearer ${adminToken}` } }
-  );
+  await admin.put(`/users/${user.id}`, {
+    requiredActions: (user.requiredActions || []).filter(action => action !== 'UPDATE_PASSWORD'),
+  });
 }
