@@ -13,7 +13,7 @@
 
 ## プロジェクト概要
 
-Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API、住所→座標のAPIはOpenStreetMap Nominatim（プラグインで差し替え可能）を使います。
+Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API、住所→座標のAPIはOpenStreetMap Nominatimを使います。
 
 ## よく使うコマンド
 
@@ -104,9 +104,9 @@ pin-deli/
 
 - **API**: ルートは`asyncHandler`で包み、エラーは`AppError`をthrowする。SQLは`repositories/`に置く
 - **プラグイン**: APIは`PLUGIN_PATH`、画面は`PLUGIN_SCRIPT`でモジュールを読み込む。拡張点は`api/src/plugin.ts`と`web/src/lib/plugin.ts`だけに置く。本体は1店舗用で、複数店舗などプラグイン側の都合を本体のコードに書かない
-- **住所→座標**: `api/src/plugins/nominatim.ts`が`POST /api/geocode`を提供する。別のサービスにするには、同じルートを持つプラグインを`PLUGIN_PATH`で読み込む
 - **スキーマの切り替え**: プラグインは`runInSchema()`で、クエリの対象を別のスキーマの表に切り替えられる。そのため本体のSQLにスキーマ名を書かない。DBには`db.query()`と`withTransaction()`だけでアクセスする
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
+- **住所→座標**: `api/src/plugins/nominatim.ts`が`POST /api/geocode`を提供する。別のサービスにするには、同じルートを持つプラグインを`PLUGIN_PATH`で読み込む
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
 - **HTMLの共通部分**: `<!-- include: navbar.html -->`をビルド時に`src/partials/`の内容へ置換（`vite.config.ts`）
 - **ステータス更新**: `withTransaction`でステータス履歴も同時記録（`PATCH /api/orders/:id/status`）
