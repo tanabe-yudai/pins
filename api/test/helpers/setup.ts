@@ -40,15 +40,14 @@ export function setupApp(): TestContext {
     // Import after the environment is ready: modules read it while loading
     const { default: app } = await import('../../src/app');
     const { initializeOIDC } = await import('../../src/services/oidc');
-    const { default: pool } = await import('../../src/config/database');
+    const { default: db } = await import('../../src/config/database');
     await initializeOIDC();
-    await pool.query(
+    await db.query(
       `WITH inviter AS (
          INSERT INTO users (issuer, subject, email) VALUES ('test', 'inviter', 'x@example.com')
          RETURNING id
        )
-       INSERT INTO invitations (tenant_id, email, invited_by)
-       SELECT (SELECT id FROM tenants WHERE is_default), 'taro@example.com', id FROM inviter`
+       INSERT INTO invitations (email, invited_by) SELECT 'taro@example.com', id FROM inviter`
     );
 
     const server = http.createServer(app);
@@ -59,7 +58,7 @@ export function setupApp(): TestContext {
       server.closeAllConnections();
       server.close();
       idp.stop();
-      await pool.end();
+      await db.end();
       await database.drop();
     };
   });

@@ -3,10 +3,11 @@
  */
 import * as api from './api';
 import { deriveStoreKey, generateCode, normalizeCode } from './crypto';
+import { pluginLinkParams } from './plugin';
 import { restoreStoreKey, saveStoreKey } from './storeKey';
-import { getTenant } from './tenant';
 import { toast } from './toast';
 import { getElementById } from './utils';
+import type { StoreState } from '../types';
 
 /**
  * Show a full-screen form until onSubmit succeeds.
@@ -89,7 +90,7 @@ async function setUpStoreKey(): Promise<void> {
     }
   );
   getElementById('copyLink').addEventListener('click', async () => {
-    const params = new URLSearchParams({ tenant: String(getTenant()?.id), key: code });
+    const params = new URLSearchParams({ ...pluginLinkParams(), key: code });
     await navigator.clipboard.writeText(`${window.location.origin}/orders.html#${params}`);
     toast.success('リンクをコピーしました');
   });
@@ -131,34 +132,29 @@ async function encryptOldOrders(ids: number[]): Promise<void> {
 }
 
 /**
- * Take the store and the code from a member link (#tenant=1&key=...), and remove them from
- * the address bar and the history. Browsers do not send this part of the URL to the server.
+ * Take the parameters of a member link (#key=...), and remove them from the address bar and
+ * the history. Browsers do not send this part of the URL to the server.
  */
-export function takeMemberLink(): { tenantId: string | null; code: string | null } {
+export function takeLinkParams(): URLSearchParams {
   const { hash, pathname, search } = window.location;
-  const params = new URLSearchParams(hash.slice(1));
-  const link = { tenantId: params.get('tenant'), code: params.get('key') };
-  if (link.code) window.history.replaceState(null, '', pathname + search);
-  return link;
+  if (hash) window.history.replaceState(null, '', pathname + search);
+  return new URLSearchParams(hash.slice(1));
 }
 
 /**
  * Make the store key available, asking the user only when this device does not have it
  */
-export async function requireStoreKey(linkCode: string | null): Promise<void> {
+export async function requireStoreKey(
+  { role, key_id: keyId, plaintext_order_ids: oldOrderIds }: StoreState,
+  linkCode: string | null
+): Promise<void> {
   if (!window.isSecureContext) {
     toast.error('暗号化にはHTTPSでの接続が必要です', 0);
     throw new Error('Web Crypto needs a secure context');
   }
 
-  const state = await api.getEncryptionState().catch((error: Error) => {
-    toast.error(error.message, 0);
-    throw error;
-  });
-  const { key_id: keyId, plaintext_order_ids: oldOrderIds } = state;
-
   if (keyId === null) {
-    if (getTenant()?.role !== 'admin') {
+    if (role !== 'admin') {
       toast.info('店舗の管理者が店舗キーを設定すると使えるようになります', 0);
       throw new Error('The store key is not set up');
     }

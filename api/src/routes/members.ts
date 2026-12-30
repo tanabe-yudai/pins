@@ -1,29 +1,21 @@
 /**
- * Members of a tenant. For its administrators only.
+ * Members: who is invited to the store. For administrators only.
  */
 import { Router } from 'express';
 import { env } from '../config/env';
 import { AppError } from '../middleware/errorHandler';
-import { requireTenant } from '../middleware/tenant';
 import { validateId, validateInvitation } from '../middleware/validators';
 import * as invitations from '../repositories/invitations';
-import { CurrentUser, Membership } from '../types';
+import { User } from '../types';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
 
-/** Emails that are administrators without an invitation */
-const builtInAdmins = (tenant: Membership): string[] => (tenant.is_default ? env.adminEmails : []);
-
-/** GET /members - Built-in administrators and invited members */
+/** GET /members - Administrators from ADMIN_EMAILS, and invited members */
 router.get(
   '/',
-  asyncHandler(async (req, res) => {
-    const tenant = requireTenant(req);
-    res.json({
-      admins: builtInAdmins(tenant),
-      members: await invitations.findInvitations(tenant.id),
-    });
+  asyncHandler(async (_req, res) => {
+    res.json({ admins: env.adminEmails, members: await invitations.findAllInvitations() });
   })
 );
 
@@ -32,12 +24,11 @@ router.post(
   '/',
   validateInvitation,
   asyncHandler(async (req, res) => {
-    const tenant = requireTenant(req);
     const { email, role } = req.body;
-    const { id } = req.user as CurrentUser; // set, because requireAdmin has passed
-    const invitation = builtInAdmins(tenant).includes(email)
+    const { id } = req.user as User; // set, because requireAdmin has passed
+    const invitation = env.adminEmails.includes(email)
       ? null
-      : await invitations.createInvitation(tenant.id, email, role, id);
+      : await invitations.createInvitation(email, role, id);
     if (!invitation) {
       throw new AppError('このメールアドレスは登録済みです', 409);
     }
@@ -47,14 +38,14 @@ router.post(
 
 /**
  * DELETE /members/:id - Cancel an invitation, which ends the membership.
- * Not one's own, so that a tenant always keeps an administrator.
+ * Not one's own, so that a store always keeps an administrator.
  */
 router.delete(
   '/:id',
   validateId,
   asyncHandler(async (req, res) => {
-    const { id } = req.user as CurrentUser; // set, because requireAdmin has passed
-    const invitation = await invitations.deleteInvitation(requireTenant(req).id, req.params.id, id);
+    const { id } = req.user as User; // set, because requireAdmin has passed
+    const invitation = await invitations.deleteInvitation(req.params.id, id);
     if (!invitation) {
       throw new AppError('メンバーが見つからないか、自分自身のため削除できません', 404);
     }

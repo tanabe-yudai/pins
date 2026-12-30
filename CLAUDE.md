@@ -67,29 +67,29 @@ pin-deli/
 │   ├── src/
 │   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）
 │   │   ├── app.ts          # Expressアプリの組み立て
-│   │   ├── routes/         # APIルート（orders, geocode, health, auth）
-│   │   ├── middleware/     # 認証・CSRF、テナント判定、バリデーション、エラー処理
+│   │   ├── plugin.ts       # プラグインの拡張点
+│   │   ├── routes/         # APIルート（orders, members, store, geocode, health, auth）
+│   │   ├── middleware/     # 認証・CSRF、店舗での権限、バリデーション、エラー処理
 │   │   ├── repositories/   # SQL（テーブルごと）
 │   │   ├── services/       # 外部連携（oidc, geocoding）、session、access（権限の判定）
 │   │   ├── config/         # 環境変数（env.ts）、DB接続とトランザクション
 │   │   └── seed.ts         # サンプルデータ生成
+│   ├── db/                 # スキーマ（accounts.sql, store.sql）とmigrations/
 │   └── test/               # APIテスト（node:test、擬似IdP）
-├── web/                    # TypeScript フロントエンド (ポート 80)
-│   ├── src/
-│   │   ├── pages/          # ページ別スクリプト
-│   │   ├── lib/            # 共有ライブラリ（API, map, auth, page等）
-│   │   ├── partials/       # 全ページ共通のHTML（head, navbar）
-│   │   ├── styles/         # CSS
-│   │   └── types/          # 型定義
-│   ├── index.html          # 店舗側 - 地図付き注文登録
-│   ├── orders.html         # 案件一覧
-│   ├── detail.html         # 案件詳細
-│   ├── delivery.html       # 配達員用モバイル画面
-│   ├── login.html          # ログイン
-│   ├── members.html        # メンバーの招待と削除（管理者用）
-│   └── tenants.html        # 店舗の追加と停止（運営者用）
-└── db/
-    └── init.sql            # PostgreSQLスキーマ
+└── web/                    # TypeScript フロントエンド (ポート 80)
+    ├── src/
+    │   ├── pages/          # ページ別スクリプト
+    │   ├── lib/            # 共有ライブラリ（API, 地図, auth, page, plugin等）
+    │   ├── partials/       # 全ページ共通のHTML（head, navbar）
+    │   ├── styles/         # CSS
+    │   └── types/          # 型定義
+    ├── index.html          # 店舗側 - 地図付き注文登録
+    ├── orders.html         # 案件一覧
+    ├── detail.html         # 案件詳細
+    ├── delivery.html       # 配達員用モバイル画面
+    ├── login.html          # ログイン
+    ├── members.html        # メンバーの招待と削除（管理者用）
+    └── plugin.html         # プラグインが中身を描くページ
 ```
 
 ### データフロー
@@ -102,13 +102,13 @@ pin-deli/
 ### 主要パターン
 
 - **API**: ルートは`asyncHandler`で包み、エラーは`AppError`をthrowする。SQLは`repositories/`に置く
-- **テナントの決定**: ページが`X-Tenant-Id`ヘッダーで店舗を指定し、`tenantMiddleware`が所属を確認する。タブごとに店舗が違ってもよいように、Cookieやセッションには持たせない
-- **テナント分離**: `repositories/orders.ts`の関数は必ず`tenantId`を受け取り、SQLの条件に含める。他テナントの注文は404になる
+- **プラグイン**: APIは`PLUGIN_PATH`、画面は`PLUGIN_SCRIPT`でモジュールを読み込む。拡張点は`api/src/plugin.ts`と`web/src/lib/plugin.ts`だけに置く。本体は1店舗用で、複数店舗などプラグイン側の都合を本体のコードに書かない
+- **スキーマの切り替え**: プラグインは`runInSchema()`で、クエリの対象を別のスキーマの表に切り替えられる。そのため本体のSQLにスキーマ名を書かない。DBには`db.query()`と`withTransaction()`だけでアクセスする
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
 - **HTMLの共通部分**: `<!-- include: navbar.html -->`をビルド時に`src/partials/`の内容へ置換（`vite.config.ts`）
 - **ステータス更新**: `withTransaction`でステータス履歴も同時記録（`PATCH /api/orders/:id/status`）
-- **レート制限**: 一般API（100リクエスト/15分）、ジオコーディング（1リクエスト/秒、Nominatimの利用規約による）
+- **レート制限**: 一般API（100リクエスト/15分。ログイン中は利用者ごと、未ログインは接続元のIPごと）、ジオコーディング（IPごとに1リクエスト/秒、Nominatimの利用規約による）
 
 ## APIエンドポイント
 
@@ -116,8 +116,8 @@ pin-deli/
 | ------ | --------------- | ------ |
 | GET | /api/health | ヘルスチェック |
 | POST | /api/geocode | 住所→座標変換（レート制限あり） |
-| GET | /api/encryption | 店舗キーのIDと、平文が残る注文のID |
-| PUT | /api/encryption | 店舗キーのIDの登録（管理者のみ、一度だけ） |
+| GET | /api/store | 店舗での役割、店舗キーのID、平文が残る注文のID |
+| PUT | /api/store/key | 店舗キーのIDの登録（管理者のみ、一度だけ） |
 | GET | /api/orders | 全注文取得 |
 | GET | /api/orders/:id | 注文詳細（ステータス履歴含む） |
 | POST | /api/orders | 注文作成 |
@@ -128,23 +128,21 @@ pin-deli/
 | GET | /api/members | 管理者とメンバーの一覧（管理者のみ） |
 | POST | /api/members | メンバーの招待（管理者のみ） |
 | DELETE | /api/members/:id | メンバーの削除（管理者のみ、自分以外） |
-| GET | /api/tenants | 店舗の一覧（運営者のみ） |
-| POST | /api/tenants | 店舗の追加と最初の管理者の招待（運営者のみ） |
-| POST | /api/tenants/:id/admins | 店舗の管理者の追加（運営者のみ） |
-| PATCH | /api/tenants/:id/status | 店舗の停止・再開（運営者のみ） |
 
 ## データベーススキーマ
 
 `orders`と`status_history`はCASCADE削除で連携する:
 
-- `tenants`: テナント（店舗）。`is_default`の1件が初期データとして入る。`key_id`は店舗キーの識別子で、鍵そのものではない
-- `orders`: 注文データ本体。`tenant_id`でテナントに属し、statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）。内容は`encrypted_data`に暗号化して入れる。平文の列は暗号化の導入前の注文だけが使う
+- `store`: 店舗の設定（1行だけ）。`key_id`は店舗キーの識別子で、鍵そのものではない
+- `orders`: 注文データ本体。statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）。内容は`encrypted_data`に暗号化して入れる。平文の列は暗号化の導入前の注文だけが使う
 - `status_history`: ステータス変更の監査ログ。備考と受取金額は`encrypted_data`に入れる
 - `users`: ログインしたユーザー。`(issuer, subject)`で識別し、メールアドレスでは識別しない
-- `invitations`: テナントへの招待。初回ログインで`user_id`が紐づき、以後はテナントへの所属と役割（`admin`, `member`）を表す
+- `invitations`: 店舗への招待。初回ログインで`user_id`が紐づき、以後は店舗での役割（`admin`, `member`）を表す
 - `sessions`: ログインセッション（IDのハッシュ、ユーザー、有効期限）
 
-既存のDBには`db/migrations/`のSQLを番号順に手動で適用する（`init.sql`は新規作成時のみ実行される）。
+`api/db/accounts.sql`にログイン関連の`users`と`sessions`、`api/db/store.sql`に残りの表を置く。店舗の表は1店舗分で、テナントを表す列は持たない。
+
+既存のDBには`api/db/migrations/`のSQLを番号順に手動で適用する（`accounts.sql`と`store.sql`は新規作成時のみ実行される）。店舗ごとにスキーマを分けるプラグインが適用先を決められるように、ファイル名は`NNN_accounts_*.sql`か`NNN_store_*.sql`とし、1つのファイルで両方の表を変えない。
 
 ## 環境変数
 
@@ -167,7 +165,7 @@ DB_NAME=pindeli
 - **OIDC認証（必須）**: 外部IdPでログインする（標準はGoogle）。`OIDC_ENABLED=true`でないとログインできない
 - **IdPの切り替え**: 標準のOIDC（discovery、認可コードフロー + PKCE）だけを使うため、`OIDC_*`環境変数の変更だけで切り替えられる（`email_verified`を返すIdPが必要）。IdP固有の処理は入れない
 - **招待制**: 店舗の管理者が`members.html`でメールアドレスを登録した人だけがログインできる。招待メールは送らない。所属する店舗がなくなるとセッションも終了する
-- **運営者**: 環境変数`ADMIN_EMAILS`で指定する。`tenants.html`で店舗を追加・停止できる。初期の店舗（`is_default`）では招待なしで管理者になるが、ほかの店舗の注文とメンバーにはアクセスできない
+- **管理者**: 環境変数`ADMIN_EMAILS`の人は招待なしで管理者になる。招待で管理者にすることもできる
 - **セッション**: アプリ独自のセッションを`sessions`テーブルに持つ（7日間）。IDはHttpOnly Cookieに、DBにはハッシュだけを保存する。IdPのトークンは保存しない
 - **CSRF**: CSRFトークンはCookieとヘッダーの一致で検証する
 
@@ -201,7 +199,7 @@ DB_NAME=pindeli
 3. 既存のDBには003以降のマイグレーションを番号順に適用する（新規のDBでは不要）
 
    ```bash
-   cat db/migrations/00[3-5]_*.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d pindeli
+   cat api/db/migrations/00[34]_*.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d pindeli
    ```
 
 4. APIを作り直す: `docker compose up -d api`

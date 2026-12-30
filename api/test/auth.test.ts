@@ -57,8 +57,6 @@ describe('auth API', () => {
         sub: 'sub-taro',
         email: 'taro@example.com',
         name: 'Name taro',
-        is_operator: false,
-        tenants: [{ id: 1, name: 'Pin-Deli', role: 'member' }],
       },
     });
 

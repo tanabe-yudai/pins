@@ -41,10 +41,8 @@ services:
       POSTGRES_DB: ${DB_NAME}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql
-      - ./db/migrations/001_add_customer_name.sql:/docker-entrypoint-initdb.d/02-add_customer_name.sql
-      - ./db/migrations/002_add_received_amount.sql:/docker-entrypoint-initdb.d/03-add_received_amount.sql
-      - ./db/migrations/003_add_login_tables.sql:/docker-entrypoint-initdb.d/04-add_login_tables.sql
+      - ./api/db/accounts.sql:/docker-entrypoint-initdb.d/01-accounts.sql
+      - ./api/db/store.sql:/docker-entrypoint-initdb.d/02-store.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
       interval: 10s
@@ -65,6 +63,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
       PORT: 3001
+      TRUST_PROXY_HOPS: 1 # nginx-proxy
       API_KEY: ${API_KEY:-}
       FRONTEND_URL: https://${DOMAIN}
       OIDC_ENABLED: "true"

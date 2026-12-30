@@ -3,28 +3,6 @@
  */
 
 // ========================================
-// Tenant Types
-// ========================================
-
-export type Role = 'admin' | 'member';
-
-/** Store that the user belongs to */
-export interface TenantMembership {
-  id: number;
-  name: string;
-  role: Role;
-}
-
-/** Store as the operators see it */
-export interface Tenant {
-  id: number;
-  name: string;
-  status: 'active' | 'suspended';
-  is_default: boolean;
-  admins: string[];
-}
-
-// ========================================
 // Order Types
 // ========================================
 
@@ -77,9 +55,15 @@ export type Stored<T> = T & { encrypted_data: string | null };
 /** Order with history as the API returns it */
 export type StoredOrderWithHistory = Stored<Order> & { history: Stored<StatusHistory>[] };
 
-/** Encryption state of the store */
-export interface EncryptionState {
+/** What a user may do: administrators also manage the members */
+export type Role = 'admin' | 'member';
+
+/** The store, and what the user may do in it */
+export interface StoreState {
+  role: Role;
+  /** ID of the store key; null until an administrator has set one up */
   key_id: string | null;
+  /** Orders from before encryption */
   plaintext_order_ids: number[];
 }
 

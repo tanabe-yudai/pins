@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import type { Pool } from 'pg';
 import { TestClient } from './helpers/client';
 import { fakeEncrypted, KEY_ID, registerKey } from './helpers/encryption';
 import { setupApp } from './helpers/setup';
@@ -8,7 +7,7 @@ import { setupApp } from './helpers/setup';
 describe('encryption API', () => {
   const ctx = setupApp();
   let client: TestClient;
-  let pool: Pool;
+  let pool: typeof import('../src/config/database').default;
   let oldOrderId: number;
 
   // An order from before encryption, with a note and a received amount in its history
@@ -16,8 +15,8 @@ describe('encryption API', () => {
     client = await ctx.login();
     pool = (await import('../src/config/database')).default;
     const { rows } = await pool.query(
-      `INSERT INTO orders (tenant_id, customer_name, address, lat, lng, amount, note)
-       VALUES ((SELECT id FROM tenants WHERE is_default), '田中様', '渋谷区', 35, 139, 1500, '1階')
+      `INSERT INTO orders (customer_name, address, lat, lng, amount, note)
+       VALUES ('田中様', '渋谷区', 35, 139, 1500, '1階')
        RETURNING id`
     );
     oldOrderId = rows[0].id;
@@ -43,20 +42,20 @@ describe('encryption API', () => {
 
   it('registers a key once and never replaces it', async () => {
     assert.equal(
-      (await (await ctx.login('admin')).request('PUT', '/encryption', { key_id: 'x' })).status,
+      (await (await ctx.login('admin')).request('PUT', '/store/key', { key_id: 'x' })).status,
       400
     );
     const admin = await ctx.login('admin');
-    assert.equal((await client.request('PUT', '/encryption', { key_id: KEY_ID })).status, 403);
+    assert.equal((await client.request('PUT', '/store/key', { key_id: KEY_ID })).status, 403);
     await registerKey(admin);
 
     const other = Buffer.alloc(16, 2).toString('base64');
-    assert.equal((await admin.request('PUT', '/encryption', { key_id: other })).status, 409);
-    assert.equal((await client.request('GET', '/encryption')).body.key_id, KEY_ID);
+    assert.equal((await admin.request('PUT', '/store/key', { key_id: other })).status, 409);
+    assert.equal((await client.request('GET', '/store')).body.key_id, KEY_ID);
   });
 
   it('replaces the plaintext of an old order and its history', async () => {
-    const state = await client.request('GET', '/encryption');
+    const state = await client.request('GET', '/store');
     assert.deepEqual(state.body.plaintext_order_ids, [oldOrderId]);
 
     const before = (await client.request('GET', `/orders/${oldOrderId}`)).body;
@@ -83,7 +82,7 @@ describe('encryption API', () => {
       assert.equal(entry.note, null);
       assert.equal(entry.received_amount, null);
     }
-    const done = await client.request('GET', '/encryption');
+    const done = await client.request('GET', '/store');
     assert.deepEqual(done.body.plaintext_order_ids, []);
   });
 

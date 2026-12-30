@@ -1,80 +1,69 @@
 /**
  * Database access for invitations. Emails must be in lower case.
  */
-import { PoolClient } from 'pg';
-import pool, { withTransaction } from '../config/database';
-import { Invitation, Role } from '../types';
+import db, { withTransaction } from '../config/database';
+import { Invitation, Role, User } from '../types';
 
-/** All invitations of the tenant, oldest first */
-export async function findInvitations(tenantId: number): Promise<Invitation[]> {
-  const result = await pool.query<Invitation>(
-    'SELECT * FROM invitations WHERE tenant_id = $1 ORDER BY id',
-    [tenantId]
-  );
+/** All invitations, oldest first */
+export async function findAllInvitations(): Promise<Invitation[]> {
+  const result = await db.query<Invitation>('SELECT * FROM invitations ORDER BY id');
   return result.rows;
 }
 
-/** Invite an email to the tenant, or return null if it is already invited */
+/** The role that a user has been invited to, or null */
+export async function findInvitedRole(userId: number): Promise<Role | null> {
+  // 'admin' sorts first, in case the user holds two invitations after a change of email
+  const result = await db.query<{ role: Role }>(
+    'SELECT role FROM invitations WHERE user_id = $1 ORDER BY role LIMIT 1',
+    [userId]
+  );
+  return result.rows[0]?.role ?? null;
+}
+
+/** Invite an email, or return null if it is already invited */
 export async function createInvitation(
-  tenantId: number,
   email: string,
   role: Role,
-  invitedBy: number,
-  db: Pick<PoolClient, 'query'> = pool
+  invitedBy: number
 ): Promise<Invitation | null> {
   const result = await db.query<Invitation>(
-    `INSERT INTO invitations (tenant_id, email, role, invited_by) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (tenant_id, email) DO NOTHING
+    `INSERT INTO invitations (email, role, invited_by) VALUES ($1, $2, $3)
+     ON CONFLICT (email) DO NOTHING
      RETURNING *`,
-    [tenantId, email, role, invitedBy]
+    [email, role, invitedBy]
   );
   return result.rows[0] ?? null;
 }
 
 /**
- * Hand the invitations of an email, from any tenant, to a user who logs in with it.
+ * Hand the invitation of an email to the user who logs in with it.
  * One that another user already has is left alone, because the address may have
  * been reassigned; after a change of IdP, though, everyone is a new user.
  */
-export async function claimInvitation(
-  client: PoolClient,
-  email: string,
-  user: { id: number; issuer: string }
-): Promise<void> {
-  await client.query(
+export async function claimInvitation(user: User): Promise<void> {
+  await db.query(
     `UPDATE invitations SET user_id = $2
      WHERE email = $1
        AND (user_id IS NULL
             OR user_id IN (SELECT id FROM users WHERE issuer <> $3))`,
-    [email, user.id, user.issuer]
+    [user.email.toLowerCase(), user.id, user.issuer]
   );
 }
 
 /**
- * Delete an invitation, which ends the membership. Logs the user out if it was their last
- * one, so that a later invitation does not bring the old sessions back.
- * Returns null if it does not exist in the tenant, or is the caller's own.
+ * Delete an invitation and log its user out.
+ * Returns null if it does not exist, or is the caller's own.
  */
-export function deleteInvitation(
-  tenantId: number,
-  id: string,
-  deletedBy: number
-): Promise<Invitation | null> {
-  return withTransaction(async client => {
-    const result = await client.query<Invitation>(
-      `DELETE FROM invitations
-       WHERE id = $1 AND tenant_id = $2 AND user_id IS DISTINCT FROM $3
-       RETURNING *`,
-      [id, tenantId, deletedBy]
+export function deleteInvitation(id: string, deletedBy: number): Promise<Invitation | null> {
+  return withTransaction(async () => {
+    const result = await db.query<Invitation>(
+      'DELETE FROM invitations WHERE id = $1 AND user_id IS DISTINCT FROM $2 RETURNING *',
+      [id, deletedBy]
     );
     const invitation = result.rows[0];
     if (!invitation) return null;
 
-    await client.query(
-      `DELETE FROM sessions
-       WHERE user_id = $1 AND NOT EXISTS (SELECT 1 FROM invitations WHERE user_id = $1)`,
-      [invitation.user_id]
-    );
+    await db.query('DELETE FROM sessions WHERE user_id = $1', [invitation.user_id]);
     return invitation;
   });
 }

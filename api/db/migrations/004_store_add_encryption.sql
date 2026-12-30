@@ -1,8 +1,16 @@
--- Store order contents encrypted by the browser. Existing plaintext orders stay as they are
--- until a browser that holds the store key encrypts them.
+-- Store order contents encrypted by the browser, and let invitations name administrators.
+-- Existing plaintext orders stay as they are until a browser that holds the store key
+-- encrypts them.
 BEGIN;
 
-ALTER TABLE tenants ADD COLUMN IF NOT EXISTS key_id TEXT;
+CREATE TABLE IF NOT EXISTS store (
+    id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+    key_id TEXT
+);
+INSERT INTO store DEFAULT VALUES ON CONFLICT DO NOTHING;
+
+ALTER TABLE invitations ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'member'
+    CHECK (role IN ('admin', 'member'));
 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS encrypted_data TEXT;
 ALTER TABLE orders ALTER COLUMN address DROP NOT NULL;

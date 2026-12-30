@@ -6,7 +6,7 @@ import {
   DEFAULT_MAP_ZOOM,
   STATUS_COLORS,
   STATUS_LABELS,
-  GOOGLE_MAPS_API_KEY,
+  getGoogleMapsApiKey,
 } from './config';
 import { setSanitizedContent } from './sanitize';
 import { formatCurrency } from './utils';
@@ -27,16 +27,21 @@ export async function loadGoogleMapsAPI(): Promise<void> {
     return googleMapsLoadPromise;
   }
 
-  if (!GOOGLE_MAPS_API_KEY) {
+  googleMapsLoadPromise = getGoogleMapsApiKey().then(addGoogleMapsScript);
+  return googleMapsLoadPromise;
+}
+
+function addGoogleMapsScript(apiKey: string): Promise<void> {
+  if (!apiKey) {
     console.error('Google Maps API key is not configured');
     throw new Error(
-      'Google Maps API key is required. Please set GOOGLE_MAPS_API_KEY in .env file.'
+      'Google Maps API key is required. Please set VITE_GOOGLE_MAPS_API_KEY in .env file.'
     );
   }
 
-  googleMapsLoadPromise = new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places`;
     script.async = true;
     script.defer = true;
 
@@ -51,8 +56,6 @@ export async function loadGoogleMapsAPI(): Promise<void> {
 
     document.head.appendChild(script);
   });
-
-  return googleMapsLoadPromise;
 }
 
 /**

@@ -1,21 +1,21 @@
 /**
- * Decides who may use the app.
+ * Decides who may use the store.
  * A public IdP such as Google authenticates anyone with an account, so a
- * successful login is not enough: the user must be an operator (ADMIN_EMAILS)
- * or belong to a tenant that has invited them.
+ * successful login is not enough: the user must be an administrator
+ * (ADMIN_EMAILS) or hold an invitation from one.
  */
-import { PoolClient } from 'pg';
-import pool from '../config/database';
 import { env } from '../config/env';
-import { findMemberships } from '../repositories/tenants';
-import { CurrentUser, User } from '../types';
+import { claimInvitation, findInvitedRole } from '../repositories/invitations';
+import { Role, User } from '../types';
 
-/** Add what the user may do, or return null if they may not use the app */
-export async function authorize(
-  user: User,
-  db: Pick<PoolClient, 'query'> = pool
-): Promise<CurrentUser | null> {
-  const isOperator = env.adminEmails.includes(user.email.toLowerCase());
-  const memberships = await findMemberships(db, user.id, isOperator);
-  return isOperator || memberships.length > 0 ? { ...user, isOperator, memberships } : null;
+/** Get the role of a user, or null if they may not use the store */
+export async function getRole(user: User): Promise<Role | null> {
+  if (env.adminEmails.includes(user.email.toLowerCase())) return 'admin';
+  return findInvitedRole(user.id);
+}
+
+/** Accept the user's invitation, if there is one. Resolves to whether they are a member */
+export async function joinStore(user: User): Promise<boolean> {
+  await claimInvitation(user);
+  return (await getRole(user)) !== null;
 }

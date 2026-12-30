@@ -3,15 +3,10 @@
  * Session cookie authentication with CSRF double-submit cookie
  */
 
-import type { TenantMembership } from '../types';
-
 export interface User {
   sub: string;
   email: string;
   name: string | null;
-  /** Runs the service: may create and suspend stores */
-  is_operator: boolean;
-  tenants: TenantMembership[];
 }
 
 /**

@@ -1,37 +1,37 @@
 /**
- * Encryption Routes
+ * The store: what the user may do in it, and its key.
  * The server only knows the ID of the store key. The key itself stays in the browsers.
  */
 import { Router } from 'express';
 import { AppError } from '../middleware/errorHandler';
-import { requireAdmin, requireTenant } from '../middleware/tenant';
+import { requireAdmin } from '../middleware/store';
 import { validateKeyId } from '../middleware/validators';
 import { findPlaintextOrderIds } from '../repositories/orders';
-import { setKeyId } from '../repositories/tenants';
+import { findKeyId, setKeyId } from '../repositories/store';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
 
-/** GET /encryption - ID of the store key, and the orders that are not encrypted yet */
+/** GET /store - The user's role, the ID of the store key, and the orders to encrypt */
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const tenant = requireTenant(req);
     res.json({
-      key_id: tenant.key_id,
-      plaintext_order_ids: await findPlaintextOrderIds(tenant.id),
+      role: req.role,
+      key_id: await findKeyId(),
+      plaintext_order_ids: await findPlaintextOrderIds(),
     });
   })
 );
 
-/** PUT /encryption - Register the ID of the store key, once */
+/** PUT /store/key - Register the ID of the store key, once */
 router.put(
-  '/',
+  '/key',
   requireAdmin,
   validateKeyId,
   asyncHandler(async (req, res) => {
     const { key_id } = req.body;
-    if (!(await setKeyId(requireTenant(req).id, key_id))) {
+    if (!(await setKeyId(key_id))) {
       throw new AppError('店舗キーは設定済みです', 409);
     }
     res.json({ key_id });

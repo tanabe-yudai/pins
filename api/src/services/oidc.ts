@@ -59,7 +59,7 @@ export async function initializeOIDC(): Promise<void> {
     return;
   }
   if (env.adminEmails.length === 0) {
-    console.warn('ADMIN_EMAILS is empty, so nobody can invite members');
+    console.warn('ADMIN_EMAILS is empty, so nobody can invite members without a plugin');
   }
 
   try {

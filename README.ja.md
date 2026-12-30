@@ -168,6 +168,21 @@ docker compose -f docker-compose.prod.yml up -d --build
 | `DB_USER` | postgres | DBユーザー |
 | `DB_PASSWORD` | postgres | DBパスワード |
 | `DB_NAME` | pindeli | DB名 |
+| `TRUST_PROXY_HOPS` | 0 | APIの手前にあるリバースプロキシの数。アクセス回数の制限で接続元のIPを見分けるために使う |
+
+### ビルド済みイメージ
+
+リリースを公開すると、GitHub Actions が `ghcr.io/tanabe-yudai/pins-api` と `ghcr.io/tanabe-yudai/pins-web` を作り、リリースのタグを付けます。`pins-web` は起動時に次の変数を読みます。
+
+| 変数 | デフォルト | 説明 |
+| ---- | --------- | ---- |
+| `GOOGLE_MAPS_API_KEY` | （空） | Google Maps APIキー。ビルド時に `VITE_GOOGLE_MAPS_API_KEY` を渡した場合はそちらを使う |
+| `API_UPSTREAM` | api:3001 | APIの `ホスト:ポート` |
+| `PLUGIN_SCRIPT` | （空） | 画面用プラグインのURLパス（カンマ区切り） |
+
+### プラグイン
+
+このアプリのコードを変えずに、機能を追加できます。API用のプラグインは `PLUGIN_PATH` に、画面用のプラグイン（ESモジュール）は `PLUGIN_SCRIPT` に指定します。どちらもカンマ区切りで複数指定できます。拡張点の説明は [`api/src/plugin.ts`](api/src/plugin.ts) と [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts) にあります。
 
 UIテキストは全て環境変数でカスタマイズ可能です。詳細は `.env.example` を参照してください。
 

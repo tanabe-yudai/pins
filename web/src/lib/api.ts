@@ -6,7 +6,7 @@ import { getCsrfToken } from './auth';
 import { redirectToLogin } from './authGuard';
 import { decryptJson, encryptJson } from './crypto';
 import { getStoreKey } from './storeKey';
-import { getTenant } from './tenant';
+import { pluginRequestHeaders } from './plugin';
 import type {
   Member,
   Order,
@@ -16,12 +16,11 @@ import type {
   HistoryContents,
   Stored,
   StoredOrderWithHistory,
-  EncryptionState,
+  StoreState,
   CreateOrderRequest,
   UpdateStatusRequest,
   ApiError,
   Role,
-  Tenant,
 } from '../types';
 
 /**
@@ -43,16 +42,12 @@ export class ApiClientError extends Error {
  * @param options - Fetch options
  * @returns Response data
  */
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
+    ...pluginRequestHeaders(),
     ...options.headers,
   };
-
-  const tenant = getTenant();
-  if (tenant) {
-    (headers as Record<string, string>)['X-Tenant-Id'] = String(tenant.id);
-  }
 
   // Add CSRF token for state-changing requests
   const method = options.method?.toUpperCase() || 'GET';
@@ -124,17 +119,17 @@ async function decryptHistory(entry: Stored<StatusHistory>): Promise<StatusHisto
 }
 
 /**
- * Get the ID of the store key and the orders that are not encrypted yet
+ * Get the user's role in the store, the ID of the store key and the orders to encrypt
  */
-export function getEncryptionState(): Promise<EncryptionState> {
-  return request<EncryptionState>('/encryption');
+export function getStore(): Promise<StoreState> {
+  return request<StoreState>('/store');
 }
 
 /**
  * Register the ID of a new store key. Fails with status 409 if the store already has a key.
  */
 export async function registerKeyId(keyId: string): Promise<void> {
-  await request('/encryption', { method: 'PUT', body: JSON.stringify({ key_id: keyId }) });
+  await request('/store/key', { method: 'PUT', body: JSON.stringify({ key_id: keyId }) });
 }
 
 /**
@@ -272,27 +267,4 @@ export function inviteMember(email: string, role: Role): Promise<Member> {
  */
 export function deleteMember(id: number): Promise<{ message: string; id: number }> {
   return request<{ message: string; id: number }>(`/members/${id}`, { method: 'DELETE' });
-}
-
-// ========================================
-// Tenants API (operators only)
-// ========================================
-
-export function getTenants(): Promise<Tenant[]> {
-  return request<Tenant[]>('/tenants');
-}
-
-/**
- * Create a store and invite its first administrator
- */
-export async function createTenant(name: string, email: string): Promise<void> {
-  await request('/tenants', { method: 'POST', body: JSON.stringify({ name, email }) });
-}
-
-export async function addTenantAdmin(id: number, email: string): Promise<void> {
-  await request(`/tenants/${id}/admins`, { method: 'POST', body: JSON.stringify({ email }) });
-}
-
-export async function setTenantStatus(id: number, status: Tenant['status']): Promise<void> {
-  await request(`/tenants/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
 }

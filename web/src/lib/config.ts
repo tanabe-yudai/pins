@@ -6,8 +6,31 @@ import type { StatusLabels, StatusColors } from '../types';
 /** API base URL - uses proxy in dev, relative path in production */
 export const API_BASE_URL = '/api';
 
-/** Google Maps API Key */
-export const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+interface RuntimeConfig {
+  googleMapsApiKey?: string;
+  pluginScript?: string;
+}
+
+let runtimeConfig: Promise<RuntimeConfig> | null = null;
+
+/**
+ * Settings that nginx serves in /config.json, so that a prebuilt image can be configured
+ */
+export function getRuntimeConfig(): Promise<RuntimeConfig> {
+  runtimeConfig ??= fetch('/config.json').then(response =>
+    // The development server has no /config.json, and answers with a page
+    response.headers.get('content-type')?.includes('json') ? response.json() : {}
+  );
+  return runtimeConfig;
+}
+
+/**
+ * Google Maps API key: built into the page, or else from the runtime settings
+ */
+export async function getGoogleMapsApiKey(): Promise<string> {
+  const builtIn = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+  return builtIn || ((await getRuntimeConfig()).googleMapsApiKey ?? '');
+}
 
 /** Default map center (Tokyo) */
 export const DEFAULT_MAP_CENTER = { lat: 35.6762, lng: 139.6503 };

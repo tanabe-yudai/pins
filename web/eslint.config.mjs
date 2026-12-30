@@ -19,7 +19,6 @@ export default [
         google: 'readonly',
         atob: 'readonly',
         btoa: 'readonly',
-        Option: 'readonly',
         crypto: 'readonly',
         indexedDB: 'readonly',
         document: 'readonly',

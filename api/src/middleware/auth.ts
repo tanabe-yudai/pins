@@ -5,12 +5,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
 import { CSRF_TOKEN_COOKIE, SESSION_COOKIE, getSessionUser } from '../services/session';
-import { CurrentUser } from '../types';
+import { User } from '../types';
 import { asyncHandler } from '../utils/asyncHandler';
 
 declare module 'express-serve-static-core' {
   interface Request {
-    user?: CurrentUser;
+    user?: User;
   }
 }
 
@@ -24,33 +24,25 @@ function isPublicRoute(path: string): boolean {
 }
 
 /**
- * Main authentication middleware
- * Looks up the session from the cookie and attaches its user to the request
+ * Looks up the session from the cookie and attaches its user to the request.
+ * Rejects nothing, so that the rate limit also counts requests without a valid session.
  */
-export const authMiddleware = asyncHandler(async (req, _res, next) => {
-  if (isPublicRoute(req.path)) return next();
-
+export const sessionMiddleware = asyncHandler(async (req, _res, next) => {
   const sessionId = req.cookies?.[SESSION_COOKIE];
-  if (!sessionId) {
-    throw new AppError('認証が必要です', 401);
+  if (sessionId && !isPublicRoute(req.path)) {
+    req.user = (await getSessionUser(sessionId)) ?? undefined;
   }
-
-  const user = await getSessionUser(sessionId);
-  if (!user) {
-    throw new AppError('セッションが無効または期限切れです', 401);
-  }
-  req.user = user;
   next();
 });
 
 /**
- * Let only operators through
+ * Let only logged-in users through, except on public routes
  */
-export function requireOperator(req: Request, _res: Response, next: NextFunction): void {
-  if (!req.user?.isOperator) {
-    return next(new AppError('運営者だけが利用できます', 403));
-  }
-  next();
+export function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
+  if (req.user || isPublicRoute(req.path)) return next();
+
+  const hasSession = Boolean(req.cookies?.[SESSION_COOKIE]);
+  next(new AppError(hasSession ? 'セッションが無効または期限切れです' : '認証が必要です', 401));
 }
 
 /**

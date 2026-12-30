@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import pool from '../config/database';
+import db from '../config/database';
 import { asyncHandler } from '../utils/asyncHandler';
 import { HealthResponse } from '../types';
 
@@ -9,7 +9,7 @@ const router = Router();
 router.get(
   '/',
   asyncHandler(async (_req, res) => {
-    const connected = await pool.query('SELECT 1').then(
+    const connected = await db.query('SELECT 1').then(
       () => true,
       () => false
     );

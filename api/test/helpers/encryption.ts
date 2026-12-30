@@ -10,6 +10,6 @@ export function fakeEncrypted(label: string): string {
 
 /** Register a store key, which is needed before storing orders */
 export async function registerKey(client: TestClient): Promise<void> {
-  const res = await client.request('PUT', '/encryption', { key_id: KEY_ID });
+  const res = await client.request('PUT', '/store/key', { key_id: KEY_ID });
   assert.equal(res.status, 200);
 }

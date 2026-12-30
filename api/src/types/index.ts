@@ -3,36 +3,6 @@
  */
 
 // ========================================
-// Tenant Types
-// ========================================
-
-/** Tenant: one store using Pin-Deli */
-export interface Tenant {
-  id: number;
-  name: string;
-  status: TenantStatus;
-  /** The operators' own store */
-  is_default: boolean;
-  /** Identifies the store key; null until a browser has set one up */
-  key_id: string | null;
-}
-
-export type TenantStatus = 'active' | 'suspended';
-
-/** What a user may do in a tenant: administrators also manage its members */
-export type Role = 'admin' | 'member';
-
-/** A tenant that a user belongs to */
-export interface Membership extends Tenant {
-  role: Role;
-}
-
-/** Tenant as the operators see it */
-export interface TenantSummary extends Omit<Tenant, 'key_id'> {
-  admins: string[];
-}
-
-// ========================================
 // Order Types
 // ========================================
 
@@ -46,7 +16,6 @@ export type OrderStatus = 'pending' | 'delivering' | 'delivered' | 'completed';
  */
 export interface Order {
   id: number;
-  tenant_id: number;
   encrypted_data: string | null;
   customer_name: string | null;
   address: string | null;
@@ -137,26 +106,23 @@ export function isValidStatus(status: string): status is OrderStatus {
 // Authentication Types
 // ========================================
 
+/** What a user may do: administrators also manage the invitations */
+export type Role = 'admin' | 'member';
+
 /** A user in our database */
 export interface User {
   id: number;
-  /** The user's ID at the IdP */
+  /** The IdP that the user logs in at */
+  issuer: string;
+  /** The user's ID there */
   sub: string;
   email: string;
   name: string | null;
 }
 
-/** The user of a request */
-export interface CurrentUser extends User {
-  /** Runs the service: may create and suspend tenants */
-  isOperator: boolean;
-  memberships: Membership[];
-}
-
-/** An email invited to a tenant, and the user who has logged in with it */
+/** An email that may log in, and the user who has logged in with it */
 export interface Invitation {
   id: number;
-  tenant_id: number;
   email: string;
   role: Role;
   user_id: number | null;

@@ -73,8 +73,3 @@
   flex: none;
   width: auto;
 }
-
-.member-actions {
-  display: flex;
-  gap: 0.5rem;
-}

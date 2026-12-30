@@ -9,8 +9,7 @@ import crypto from 'crypto';
 import { CookieOptions, Response } from 'express';
 import { env } from '../config/env';
 import { deleteSession, findSessionUser, insertSession } from '../repositories/sessions';
-import { CurrentUser } from '../types';
-import { authorize } from './access';
+import { User } from '../types';
 
 export const SESSION_COOKIE = 'session';
 export const CSRF_TOKEN_COOKIE = 'csrf_token';
@@ -39,13 +38,9 @@ export async function startSession(res: Response, userId: number): Promise<void>
   });
 }
 
-/**
- * Get the user of a session, or null if it is not valid.
- * Looks up the memberships each time, so that it takes effect at once when someone loses access.
- */
-export async function getSessionUser(id: string): Promise<CurrentUser | null> {
-  const user = await findSessionUser(hashId(id));
-  return user && authorize(user);
+/** Get the user of a session, or null if it is not valid */
+export function getSessionUser(id: string): Promise<User | null> {
+  return findSessionUser(hashId(id));
 }
 
 /** End the session and clear its cookies */
