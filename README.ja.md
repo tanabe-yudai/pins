@@ -168,6 +168,16 @@ docker compose -f docker-compose.prod.yml up -d --build
 | `DB_USER` | postgres | DBユーザー |
 | `DB_PASSWORD` | postgres | DBパスワード |
 | `DB_NAME` | pindeli | DB名 |
+| `TRUST_PROXY_HOPS` | 0 | APIの手前にあるリバースプロキシの数。アクセス回数の制限を接続元ごとに数えるために使う |
+
+### ビルド済みイメージ
+
+リリースを公開すると、GitHub Actions が `ghcr.io/tanabe-yudai/pins-api` と `ghcr.io/tanabe-yudai/pins-web` を作り、リリースのタグを付けます。`pins-web` は起動時に次の変数を読みます。
+
+| 変数 | デフォルト | 説明 |
+| ---- | --------- | ---- |
+| `GOOGLE_MAPS_API_KEY` | （空） | Google Maps APIキー。ビルド時に `VITE_GOOGLE_MAPS_API_KEY` を渡した場合はそちらを使う |
+| `API_UPSTREAM` | api:3001 | APIの `ホスト:ポート` |
 
 UIテキストは全て環境変数でカスタマイズ可能です。詳細は `.env.example` を参照してください。
 
