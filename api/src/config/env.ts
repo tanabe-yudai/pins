@@ -9,6 +9,12 @@ export const env = {
   port: parseInt(process.env.PORT || '3001', 10),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
 
+  /** Administrators: they can always log in, and they invite the other members */
+  adminEmails: (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map(email => email.trim().toLowerCase())
+    .filter(Boolean),
+
   db: {
     host: process.env.DB_HOST || 'db',
     port: parseInt(process.env.DB_PORT || '5432', 10),
@@ -20,15 +26,10 @@ export const env = {
   oidc: {
     enabled: process.env.OIDC_ENABLED === 'true',
     issuerUrl: process.env.OIDC_ISSUER_URL,
-    /** Issuer URL as seen from the browser, when it differs from issuerUrl */
-    browserIssuerUrl: process.env.OIDC_BROWSER_ISSUER_URL,
     clientId: process.env.OIDC_CLIENT_ID,
     clientSecret: process.env.OIDC_CLIENT_SECRET,
     callbackUrl: process.env.OIDC_CALLBACK_URL,
-  },
-
-  keycloakAdmin: {
-    username: process.env.KEYCLOAK_ADMIN || 'admin',
-    password: process.env.KEYCLOAK_ADMIN_PASSWORD || 'admin',
+    /** Shown on the login button */
+    providerName: process.env.OIDC_PROVIDER_NAME || 'Google',
   },
 };

@@ -208,6 +208,7 @@ body:not(.auth-checking) .auth-loading {
 }
 
 .key-gate-input {
+  padding-inline: var(--spacing-xs);
   font-size: var(--font-size-base);
 }
 
@@ -230,10 +231,22 @@ body:not(.auth-checking) .auth-loading {
   align-items: center;
 }
 
+.key-gate-check input {
+  flex: none;
+  width: auto;
+}
+
 .key-gate-error {
   color: var(--color-error);
 }
 
 .key-gate-error:empty {
   display: none;
+}
+
+/* Store switcher in the navbar */
+.tenant-select {
+  width: auto;
+  max-width: 10rem;
+  padding: 0.25rem 0.5rem;
 }

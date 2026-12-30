@@ -4,7 +4,7 @@
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { after, before } from 'node:test';
-import { TestClient } from './client';
+import { ApiResponse, TestClient } from './client';
 import { CLIENT_ID, FakeIdp } from './fakeIdp';
 import { createTestDatabase } from './testDatabase';
 
@@ -13,7 +13,8 @@ export const FRONTEND_URL = 'http://frontend.test';
 export interface TestContext {
   idp: FakeIdp;
   newClient: () => TestClient;
-  login: () => Promise<TestClient>;
+  loginAs: (client: TestClient, username: string, claims?: object) => Promise<ApiResponse>;
+  login: (username?: string) => Promise<TestClient>;
 }
 
 export function setupApp(): TestContext {
@@ -24,7 +25,6 @@ export function setupApp(): TestContext {
   before(async () => {
     const database = await createTestDatabase();
     await idp.start();
-    idp.addUser('taro', 'password1');
 
     Object.assign(process.env, {
       NODE_ENV: 'test',
@@ -34,6 +34,7 @@ export function setupApp(): TestContext {
       OIDC_CLIENT_ID: CLIENT_ID,
       OIDC_CLIENT_SECRET: 'secret',
       OIDC_CALLBACK_URL: `${FRONTEND_URL}/api/auth/oidc/callback`,
+      ADMIN_EMAILS: 'Admin@example.com',
     });
 
     // Import after the environment is ready: modules read it while loading
@@ -41,6 +42,14 @@ export function setupApp(): TestContext {
     const { initializeOIDC } = await import('../../src/services/oidc');
     const { default: pool } = await import('../../src/config/database');
     await initializeOIDC();
+    await pool.query(
+      `WITH inviter AS (
+         INSERT INTO users (issuer, subject, email) VALUES ('test', 'inviter', 'x@example.com')
+         RETURNING id
+       )
+       INSERT INTO invitations (tenant_id, email, invited_by)
+       SELECT (SELECT id FROM tenants WHERE is_default), 'taro@example.com', id FROM inviter`
+    );
 
     const server = http.createServer(app);
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -58,12 +67,19 @@ export function setupApp(): TestContext {
   after(() => cleanup());
 
   const newClient = (): TestClient => new TestClient(baseUrl);
+  /** Go through the login redirects; claims override those in the ID token */
+  const loginAs: TestContext['loginAs'] = async (client, username, claims) => {
+    const start = await client.request('GET', '/auth/oidc');
+    const query = idp.authorize(start.headers.get('location') ?? '', username, { ...claims });
+    return client.request('GET', `/auth/oidc/callback?${query}`);
+  };
   return {
     idp,
     newClient,
-    login: async () => {
+    loginAs,
+    login: async (username = 'taro') => {
       const client = newClient();
-      await client.request('POST', '/auth/login', { username: 'taro', password: 'password1' });
+      await loginAs(client, username);
       return client;
     },
   };

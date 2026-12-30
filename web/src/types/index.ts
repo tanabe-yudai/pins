@@ -3,6 +3,28 @@
  */
 
 // ========================================
+// Tenant Types
+// ========================================
+
+export type Role = 'admin' | 'member';
+
+/** Store that the user belongs to */
+export interface TenantMembership {
+  id: number;
+  name: string;
+  role: Role;
+}
+
+/** Store as the operators see it */
+export interface Tenant {
+  id: number;
+  name: string;
+  status: 'active' | 'suspended';
+  is_default: boolean;
+  admins: string[];
+}
+
+// ========================================
 // Order Types
 // ========================================
 
@@ -59,6 +81,19 @@ export type StoredOrderWithHistory = Stored<Order> & { history: Stored<StatusHis
 export interface EncryptionState {
   key_id: string | null;
   plaintext_order_ids: number[];
+}
+
+// ========================================
+// Member Types
+// ========================================
+
+/** Someone invited to the app */
+export interface Member {
+  id: number;
+  email: string;
+  role: Role;
+  user_id: number | null;
+  created_at: string;
 }
 
 // ========================================

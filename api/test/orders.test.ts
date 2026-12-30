@@ -10,7 +10,7 @@ describe('orders API', () => {
 
   before(async () => {
     client = await ctx.login();
-    await registerKey(client);
+    await registerKey(await ctx.login('admin'));
   });
 
   const createOrder = async (): Promise<number> => {

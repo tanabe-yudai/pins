@@ -9,102 +9,108 @@ const cookieAttributes = (setCookies: string[], name: string): string =>
     .filter(attribute => !attribute.startsWith('Expires'))
     .join('; ');
 
-const SESSION_COOKIES = {
-  access_token: 'Max-Age=1800; Path=/; HttpOnly; SameSite=Lax',
-  refresh_token: 'Max-Age=604800; Path=/; HttpOnly; SameSite=Lax',
-  csrf_token: 'Max-Age=604800; Path=/; SameSite=Lax',
-};
+const LOGIN_PAGE = `${FRONTEND_URL}/login.html`;
 
-const assertSessionCookies = (setCookies: string[]): void => {
-  for (const [name, attributes] of Object.entries(SESSION_COOKIES)) {
-    assert.equal(cookieAttributes(setCookies, name), attributes, name);
-  }
+/** The error shown on the login page that a response redirects to */
+const loginError = (headers: Headers): string | null => {
+  const url = new URL(headers.get('location') ?? '');
+  assert.equal(url.origin + url.pathname, LOGIN_PAGE);
+  return url.searchParams.get('error');
 };
 
 describe('auth API', () => {
   const ctx = setupApp();
 
-  it('logs in and sets the session cookies', async () => {
+  it('logs in and starts a session', async () => {
     const client = ctx.newClient();
-    const res = await client.request('POST', '/auth/login', {
-      username: 'taro',
-      password: 'password1',
-    });
-    assert.equal(res.status, 200);
-    assert.deepEqual(res.body, {
-      success: true,
-      user: { sub: 'sub-taro', email: 'taro@example.com', name: 'Name taro' },
-    });
-    assertSessionCookies(res.setCookies);
+    const status = await client.request('GET', '/auth/oidc/status');
+    assert.deepEqual(status.body, { enabled: true, providerName: 'Google' });
+
+    const start = await client.request('GET', '/auth/oidc');
+    assert.equal(start.status, 302);
+    const authUrl = start.headers.get('location') ?? '';
+    const params = new URL(authUrl).searchParams;
+    assert.equal(params.get('redirect_uri'), `${FRONTEND_URL}/api/auth/oidc/callback`);
+    assert.equal(params.get('scope'), 'openid email profile');
+    assert.equal(params.get('code_challenge_method'), 'S256');
+    assert.equal(
+      cookieAttributes(start.setCookies, 'oidc_login'),
+      'Max-Age=600; Path=/api/auth/oidc; HttpOnly; SameSite=Lax'
+    );
+
+    const callbackPath = `/auth/oidc/callback?${ctx.idp.authorize(authUrl, 'taro')}`;
+    const callback = await client.request('GET', callbackPath);
+    assert.equal(callback.status, 302);
+    assert.equal(callback.headers.get('location'), LOGIN_PAGE);
+    assert.equal(
+      cookieAttributes(callback.setCookies, 'session'),
+      'Max-Age=604800; Path=/; HttpOnly; SameSite=Lax'
+    );
+    assert.equal(
+      cookieAttributes(callback.setCookies, 'csrf_token'),
+      'Max-Age=604800; Path=/; SameSite=Lax'
+    );
 
     const me = await client.request('GET', '/auth/me');
     assert.deepEqual(me.body, {
-      user: { sub: 'sub-taro', email: 'taro@example.com', name: 'Name taro' },
+      user: {
+        sub: 'sub-taro',
+        email: 'taro@example.com',
+        name: 'Name taro',
+        is_operator: false,
+        tenants: [{ id: 1, name: 'Pin-Deli', role: 'member' }],
+      },
     });
+
+    const replay = await client.request('GET', callbackPath);
+    assert.match(loginError(replay.headers) ?? '', /有効期限/);
   });
 
-  it('explains why a login failed', async () => {
-    ctx.idp.addUser('off', 'password1', 'disabled');
-    ctx.idp.addUser('fresh', 'password1', 'password-change-required');
-    const login = (username?: string, password?: string) =>
-      ctx.newClient().request('POST', '/auth/login', { username, password });
+  it('only lets administrators and members in', async () => {
+    const login = async (username: string, claims = {}): Promise<string | null> => {
+      const client = ctx.newClient();
+      const response = await ctx.loginAs(client, username, claims);
+      const error = loginError(response.headers);
+      assert.equal(client.cookies.has('session'), error === null);
+      return error;
+    };
 
-    const missing = await login('taro');
-    assert.equal(missing.status, 400);
-    assert.equal(missing.body.error, 'ユーザー名とパスワードを入力してください');
-
-    const wrong = await login('taro', 'wrong');
-    assert.equal(wrong.status, 401);
-    assert.equal(wrong.body.error, 'ユーザー名またはパスワードが正しくありません');
-
-    const disabled = await login('off', 'password1');
-    assert.equal(disabled.status, 403);
-    assert.equal(disabled.body.error, 'アカウントが無効化されています。');
-
-    const change = await login('fresh', 'password1');
-    assert.equal(change.status, 403);
-    assert.equal(change.body.code, 'PASSWORD_CHANGE_REQUIRED');
+    assert.equal(await login('admin'), null);
+    assert.equal(await login('taro', { email: 'Taro@Example.com' }), null);
+    assert.match((await login('stranger')) ?? '', /招待されていません/);
+    assert.match((await login('taro', { email_verified: false })) ?? '', /招待されていません/);
+    assert.match((await login('admin', { email_verified: undefined })) ?? '', /招待されていません/);
   });
 
-  it('changes the password and logs in', async () => {
-    ctx.idp.addUser('hanako', 'initial1', 'password-change-required');
-    const change = (body: object) => ctx.newClient().request('POST', '/auth/change-password', body);
+  it('rejects a callback that does not match the login', async () => {
+    // A login started in another browser
+    const other = await ctx.newClient().request('GET', '/auth/oidc');
+    const query = ctx.idp.authorize(other.headers.get('location') ?? '', 'taro');
 
-    const missing = await change({ username: 'hanako' });
-    assert.equal(missing.status, 400);
+    const noLogin = await ctx.newClient().request('GET', `/auth/oidc/callback?${query}`);
+    assert.match(loginError(noLogin.headers) ?? '', /有効期限/);
 
-    const short = await change({
-      username: 'hanako',
-      currentPassword: 'initial1',
-      newPassword: 'short',
-    });
-    assert.equal(short.status, 400);
-    assert.equal(short.body.error, '新しいパスワードは8文字以上で入力してください');
+    const client = ctx.newClient();
+    await client.request('GET', '/auth/oidc');
+    const wrongState = await client.request('GET', `/auth/oidc/callback?${query}`);
+    assert.match(loginError(wrongState.headers) ?? '', /失敗/);
 
-    const wrong = await change({
-      username: 'hanako',
-      currentPassword: 'nope',
-      newPassword: 'password2',
-    });
-    assert.equal(wrong.status, 401);
-    assert.equal(wrong.body.error, '現在のパスワードが正しくありません');
+    for (const claims of [{ nonce: 'other' }, { aud: 'other' }, { iss: 'http://other.test' }]) {
+      const response = await ctx.loginAs(client, 'taro', claims);
+      assert.match(loginError(response.headers) ?? '', /失敗/, JSON.stringify(claims));
+    }
+    assert.equal(client.cookies.has('session'), false);
+  });
 
-    const unneeded = await change({
-      username: 'taro',
-      currentPassword: 'password1',
-      newPassword: 'password2',
-    });
-    assert.equal(unneeded.status, 400);
-
-    const done = await change({
-      username: 'hanako',
-      currentPassword: 'initial1',
-      newPassword: 'password2',
-    });
-    assert.equal(done.status, 200);
-    assert.equal(done.body.user.sub, 'sub-hanako');
-    assertSessionCookies(done.setCookies);
-    assert.equal(ctx.idp.users.get('hanako')?.password, 'password2');
+  it('returns to the login page when the user cancels at the IdP', async () => {
+    const client = ctx.newClient();
+    const start = await client.request('GET', '/auth/oidc');
+    const state = new URL(start.headers.get('location') ?? '').searchParams.get('state');
+    const res = await client.request(
+      'GET',
+      `/auth/oidc/callback?error=access_denied&state=${state}`
+    );
+    assert.match(loginError(res.headers) ?? '', /失敗/);
   });
 
   it('requires a session', async () => {
@@ -113,20 +119,17 @@ describe('auth API', () => {
     assert.equal(none.body.error, '認証が必要です');
 
     const client = ctx.newClient();
-    client.cookies.set('access_token', 'garbage');
+    client.cookies.set('session', 'garbage');
     const invalid = await client.request('GET', '/orders');
     assert.equal(invalid.status, 401);
     assert.equal(invalid.body.error, 'セッションが無効または期限切れです');
   });
 
-  it('refreshes an expired access token', async () => {
-    const client = ctx.newClient();
-    client.cookies.set('access_token', await ctx.idp.sign('taro', {}, -60));
-    client.cookies.set('refresh_token', 'refresh:taro');
-    const res = await client.request('GET', '/auth/me');
-    assert.equal(res.status, 200);
-    assert.equal(res.body.user.sub, 'sub-taro');
-    assert.equal(cookieAttributes(res.setCookies, 'access_token'), SESSION_COOKIES.access_token);
+  it('rejects an expired session', async () => {
+    const { default: pool } = await import('../src/config/database');
+    const client = await ctx.login();
+    await pool.query("UPDATE sessions SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second'");
+    assert.equal((await client.request('GET', '/auth/me')).status, 401);
   });
 
   it('rejects state-changing requests without a matching CSRF token', async () => {
@@ -141,34 +144,15 @@ describe('auth API', () => {
     assert.equal(res.body.error, '無効なCSRFトークンです');
   });
 
-  it('logs out by clearing the cookies', async () => {
+  it('logs out by ending the session on the server too', async () => {
     const client = await ctx.login();
+    const id = client.cookies.get('session') ?? '';
     const res = await client.request('POST', '/auth/logout');
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { message: 'ログアウトしました' });
     assert.equal(client.cookies.size, 0);
-  });
 
-  it('completes the OIDC redirect flow', async () => {
-    const client = ctx.newClient();
-    const status = await client.request('GET', '/auth/oidc/status');
-    assert.deepEqual(status.body, { enabled: true });
-
-    const start = await client.request('GET', '/auth/oidc');
-    assert.equal(start.status, 302);
-    const authUrl = new URL(start.headers.get('location') ?? '');
-    assert.equal(authUrl.origin, new URL(ctx.idp.issuer).origin);
-    const state = authUrl.searchParams.get('state');
-    const code = encodeURIComponent(`taro:${authUrl.searchParams.get('nonce')}`);
-
-    const callbackPath = `/auth/oidc/callback?state=${state}&code=${code}`;
-    const callback = await client.request('GET', callbackPath);
-    assert.equal(callback.status, 302);
-    assert.equal(callback.headers.get('location'), FRONTEND_URL);
-    assertSessionCookies(callback.setCookies);
-
-    const replay = await client.request('GET', callbackPath);
-    assert.equal(replay.status, 400);
-    assert.equal(replay.body.error, '認証セッションが無効または期限切れです');
+    client.cookies.set('session', id);
+    assert.equal((await client.request('GET', '/auth/me')).status, 401);
   });
 });

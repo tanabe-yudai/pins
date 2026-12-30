@@ -6,14 +6,30 @@
 // Tenant Types
 // ========================================
 
-/** Tenant: one store or business using Pin-Deli */
+/** Tenant: one store using Pin-Deli */
 export interface Tenant {
   id: number;
-  slug: string;
-  display_name: string;
-  status: 'active' | 'suspended';
+  name: string;
+  status: TenantStatus;
+  /** The operators' own store */
+  is_default: boolean;
   /** Identifies the store key; null until a browser has set one up */
   key_id: string | null;
+}
+
+export type TenantStatus = 'active' | 'suspended';
+
+/** What a user may do in a tenant: administrators also manage its members */
+export type Role = 'admin' | 'member';
+
+/** A tenant that a user belongs to */
+export interface Membership extends Tenant {
+  role: Role;
+}
+
+/** Tenant as the operators see it */
+export interface TenantSummary extends Omit<Tenant, 'key_id'> {
+  admins: string[];
 }
 
 // ========================================
@@ -118,12 +134,40 @@ export function isValidStatus(status: string): status is OrderStatus {
 }
 
 // ========================================
-// Authentication Types (JWT)
+// Authentication Types
 // ========================================
 
-/** User info extracted from Keycloak JWT claims */
-export interface TokenUser {
+/** A user in our database */
+export interface User {
+  id: number;
+  /** The user's ID at the IdP */
   sub: string;
   email: string;
+  name: string | null;
+}
+
+/** The user of a request */
+export interface CurrentUser extends User {
+  /** Runs the service: may create and suspend tenants */
+  isOperator: boolean;
+  memberships: Membership[];
+}
+
+/** An email invited to a tenant, and the user who has logged in with it */
+export interface Invitation {
+  id: number;
+  tenant_id: number;
+  email: string;
+  role: Role;
+  user_id: number | null;
+  invited_by: number;
+  created_at: Date;
+}
+
+/** User info from the IdP's ID token */
+export interface IdpUser {
+  sub: string;
+  email: string;
+  emailVerified: boolean;
   name?: string;
 }

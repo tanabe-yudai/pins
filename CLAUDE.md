@@ -52,6 +52,9 @@ cd web && npm install && npm start
 # APIテスト（PostgreSQL起動が必要。テスト用DBを自動で作成・削除し、開発データには触れない）
 cd api && npm test
 
+# 暗号化のテスト（Node.js 22.18以降が必要）
+cd web && npm test
+
 # 型チェック・Lint（api, web 共通）
 npm run type-check && npm run lint
 ```
@@ -66,8 +69,8 @@ pin-deli/
 │   │   ├── app.ts          # Expressアプリの組み立て
 │   │   ├── routes/         # APIルート（orders, geocode, health, auth）
 │   │   ├── middleware/     # 認証・CSRF、テナント判定、バリデーション、エラー処理
-│   │   ├── repositories/   # SQL（orders, status_history, tenants）
-│   │   ├── services/       # 外部連携（oidc, keycloakAdmin, geocoding）とsession Cookie
+│   │   ├── repositories/   # SQL（テーブルごと）
+│   │   ├── services/       # 外部連携（oidc, geocoding）、session、access（権限の判定）
 │   │   ├── config/         # 環境変数（env.ts）、DB接続とトランザクション
 │   │   └── seed.ts         # サンプルデータ生成
 │   └── test/               # APIテスト（node:test、擬似IdP）
@@ -82,14 +85,16 @@ pin-deli/
 │   ├── orders.html         # 案件一覧
 │   ├── detail.html         # 案件詳細
 │   ├── delivery.html       # 配達員用モバイル画面
-│   └── login.html          # ログイン・初回パスワード変更
+│   ├── login.html          # ログイン
+│   ├── members.html        # メンバーの招待と削除（管理者用）
+│   └── tenants.html        # 店舗の追加と停止（運営者用）
 └── db/
     └── init.sql            # PostgreSQLスキーマ
 ```
 
 ### データフロー
 
-1. `index.html`で地図をクリックして配達先を指定し（住所は逆ジオコーディングで自動入力）、注文を作成
+1. `index.html`で地図をクリックして配達先を指定し（住所は逆ジオコーディングで自動入力）、ブラウザで暗号化して注文を作成
 2. PostgreSQLの`orders`テーブルに保存、ステータス履歴は`status_history`テーブルに記録
 3. 配達員が`delivery.html`でステータス更新（モバイル最適化、30秒ごとに自動更新）
 4. ステータス遷移: `pending`（待機中）→ `delivering`（配達中）→ `delivered`（配達済）→ `completed`（下げ膳済）
@@ -97,6 +102,7 @@ pin-deli/
 ### 主要パターン
 
 - **API**: ルートは`asyncHandler`で包み、エラーは`AppError`をthrowする。SQLは`repositories/`に置く
+- **テナントの決定**: ページが`X-Tenant-Id`ヘッダーで店舗を指定し、`tenantMiddleware`が所属を確認する。タブごとに店舗が違ってもよいように、Cookieやセッションには持たせない
 - **テナント分離**: `repositories/orders.ts`の関数は必ず`tenantId`を受け取り、SQLの条件に含める。他テナントの注文は404になる
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
@@ -110,18 +116,33 @@ pin-deli/
 | ------ | --------------- | ------ |
 | GET | /api/health | ヘルスチェック |
 | POST | /api/geocode | 住所→座標変換（レート制限あり） |
+| GET | /api/encryption | 店舗キーのIDと、平文が残る注文のID |
+| PUT | /api/encryption | 店舗キーのIDの登録（管理者のみ、一度だけ） |
 | GET | /api/orders | 全注文取得 |
 | GET | /api/orders/:id | 注文詳細（ステータス履歴含む） |
 | POST | /api/orders | 注文作成 |
 | PUT | /api/orders/:id | 注文更新 |
+| PUT | /api/orders/:id/encryption | 導入前の平文の注文を暗号文に置き換え |
 | PATCH | /api/orders/:id/status | ステータス更新（履歴記録付き） |
 | DELETE | /api/orders/:id | 注文削除（履歴も連動削除） |
+| GET | /api/members | 管理者とメンバーの一覧（管理者のみ） |
+| POST | /api/members | メンバーの招待（管理者のみ） |
+| DELETE | /api/members/:id | メンバーの削除（管理者のみ、自分以外） |
+| GET | /api/tenants | 店舗の一覧（運営者のみ） |
+| POST | /api/tenants | 店舗の追加と最初の管理者の招待（運営者のみ） |
+| POST | /api/tenants/:id/admins | 店舗の管理者の追加（運営者のみ） |
+| PATCH | /api/tenants/:id/status | 店舗の停止・再開（運営者のみ） |
 
 ## データベーススキーマ
 
-- `tenants`: テナント（店舗・事業者）。初期データとして`default`が1件入る
-- `orders`: 注文データ本体。`tenant_id`でテナントに属し、statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）
-- `status_history`: ステータス変更の監査ログ（注文の削除に連動して削除）
+`orders`と`status_history`はCASCADE削除で連携する:
+
+- `tenants`: テナント（店舗）。`is_default`の1件が初期データとして入る。`key_id`は店舗キーの識別子で、鍵そのものではない
+- `orders`: 注文データ本体。`tenant_id`でテナントに属し、statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）。内容は`encrypted_data`に暗号化して入れる。平文の列は暗号化の導入前の注文だけが使う
+- `status_history`: ステータス変更の監査ログ。備考と受取金額は`encrypted_data`に入れる
+- `users`: ログインしたユーザー。`(issuer, subject)`で識別し、メールアドレスでは識別しない
+- `invitations`: テナントへの招待。初回ログインで`user_id`が紐づき、以後はテナントへの所属と役割（`admin`, `member`）を表す
+- `sessions`: ログインセッション（IDのハッシュ、ユーザー、有効期限）
 
 既存のDBには`db/migrations/`のSQLを番号順に手動で適用する（`init.sql`は新規作成時のみ実行される）。
 
@@ -138,73 +159,62 @@ DB_NAME=pindeli
 - Web UI: <http://localhost> (開発: 3000, 本番: 80)
 - API: <http://localhost:3001>
 - PostgreSQL: localhost:5432
-- Keycloak: <http://localhost:8080>
 
 ## 認証機能
 
 ### 概要
 
-- **OIDC認証（必須）**: ユーザー管理はKeycloakで行い、アプリのDBにはユーザー情報を持たない。`OIDC_ENABLED=true`でないとログインできない
-- **ログイン**: 自前のログインフォームからKeycloakのDirect Access Grantを使う
-- **初回パスワード変更**: Keycloakで`UPDATE_PASSWORD`が必要なユーザーは、ログイン画面で変更する（Keycloak Admin APIを使用）
-- **セッション**: JWTをHttpOnly Cookieに保存し、CSRFトークンはCookieとヘッダーの一致で検証する
+- **OIDC認証（必須）**: 外部IdPでログインする（標準はGoogle）。`OIDC_ENABLED=true`でないとログインできない
+- **IdPの切り替え**: 標準のOIDC（discovery、認可コードフロー + PKCE）だけを使うため、`OIDC_*`環境変数の変更だけで切り替えられる（`email_verified`を返すIdPが必要）。IdP固有の処理は入れない
+- **招待制**: 店舗の管理者が`members.html`でメールアドレスを登録した人だけがログインできる。招待メールは送らない。所属する店舗がなくなるとセッションも終了する
+- **運営者**: 環境変数`ADMIN_EMAILS`で指定する。`tenants.html`で店舗を追加・停止できる。初期の店舗（`is_default`）では招待なしで管理者になるが、ほかの店舗の注文とメンバーにはアクセスできない
+- **セッション**: アプリ独自のセッションを`sessions`テーブルに持つ（7日間）。IDはHttpOnly Cookieに、DBにはハッシュだけを保存する。IdPのトークンは保存しない
+- **CSRF**: CSRFトークンはCookieとヘッダーの一致で検証する
 
-### OIDC認証（Keycloak）の設定
+### 注文の暗号化
 
-1. **Keycloakの起動確認**
+運営者にも注文の内容が読めないように、ブラウザで暗号化してから送る（`web/src/lib/crypto.ts`）。
 
-   ```bash
-   docker compose up -d keycloak
-   ```
+- **店舗キー**: 店舗ごとに自動生成する24文字のコード。HKDFでAES-256-GCMの鍵とキーIDを導出し、サーバーにはキーIDだけを登録する。人が決めるパスワードはサーバー側で総当たりできるため使わない
+- **端末**: 取り出せない形の鍵をIndexedDBに保存するので、入力は端末ごとに一度だけ。メンバー用リンクはURLの`#`以降にコードを入れるため、サーバーには送られない
+- **IV**: 注文1件または履歴1件を丸ごと1回で暗号化し、毎回新しいIVを使う。項目ごとに分けて同じIVを使ってはいけない
+- **紛失**: すべての端末と控えを失うと復元できない
+- **守れない範囲**: ステータス、日時、注文の件数はサーバーに見える。Google Mapsには地図の座標と住所が送られる。配信するJavaScript自体を運営者が書き換える攻撃は防げない
 
-   <http://localhost:8080> にアクセスし、admin/admin でログイン
+### Googleログインの設定
 
-2. **Realmの作成**
+1. [Google Cloud Console](https://console.cloud.google.com/auth/clients)でOAuthクライアントIDを作成する
+   - 種類: ウェブ アプリケーション
+   - 承認済みのリダイレクトURI: `http://localhost:3000/api/auth/oidc/callback`（本番は`https://<ドメイン>/api/auth/oidc/callback`）
 
-   - 左上の "master" → "Create Realm"
-   - Realm name: `suzukiya`（`docker-compose.yml`の`OIDC_ISSUER_URL`に合わせる）
-
-3. **Clientの作成**
-
-   - Clients → Create client
-   - Client ID: `pindeli-app`
-   - Client authentication: ON
-   - Direct access grants: ON
-   - Valid redirect URIs: `http://localhost:3000/*`
-   - Web origins: `http://localhost:3000`
-
-4. **Client Secretの取得**
-
-   - Clients → pindeli-app → Credentials
-   - Client Secret をコピー
-
-5. **環境変数の設定**
+2. `.env`に設定する
 
    ```bash
-   # .envファイルに追加
    OIDC_ENABLED=true
-   OIDC_CLIENT_ID=pindeli-app
-   OIDC_CLIENT_SECRET=<コピーしたシークレット>
+   OIDC_ISSUER_URL=https://accounts.google.com
+   OIDC_CLIENT_ID=<クライアントID>
+   OIDC_CLIENT_SECRET=<クライアントシークレット>
    OIDC_CALLBACK_URL=http://localhost:3000/api/auth/oidc/callback
+   ADMIN_EMAILS=owner@example.com
    ```
 
-6. **APIの再起動**
+3. 既存のDBには003以降のマイグレーションを番号順に適用する（新規のDBでは不要）
 
    ```bash
-   docker compose restart api
+   cat db/migrations/00[3-5]_*.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d pindeli
    ```
+
+4. APIを作り直す: `docker compose up -d api`
 
 ### 認証APIエンドポイント
 
 | メソッド | エンドポイント | 説明 |
 | ------ | --------------- | ------ |
-| POST | /api/auth/login | ログイン |
-| POST | /api/auth/change-password | 初回パスワード変更 |
 | POST | /api/auth/logout | ログアウト |
 | GET | /api/auth/me | 現在ユーザー取得 |
 | GET | /api/auth/oidc | OIDC認証開始 |
 | GET | /api/auth/oidc/callback | OIDCコールバック |
-| GET | /api/auth/oidc/status | OIDC有効確認 |
+| GET | /api/auth/oidc/status | OIDC有効確認とIdPの表示名 |
 
 ## コミット規約
 

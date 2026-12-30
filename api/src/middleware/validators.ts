@@ -4,6 +4,8 @@ import { VALID_STATUSES, isValidStatus } from '../types';
 
 // Security: Maximum allowed string length
 const MAX_ADDRESS_LENGTH = 500;
+const MAX_EMAIL_LENGTH = 254;
+const MAX_TENANT_NAME_LENGTH = 100;
 
 /**
  * Trim whitespace and remove null bytes
@@ -111,6 +113,51 @@ export function validateGeocode(req: Request, _res: Response, next: NextFunction
   }
   assertMaxLength(address, MAX_ADDRESS_LENGTH, '住所');
   req.body.address = sanitizeString(address);
+
+  next();
+}
+
+/**
+ * Validate and normalize the body of an invitation
+ */
+export function validateInvitation(req: Request, _res: Response, next: NextFunction): void {
+  const { email, role = 'member' } = req.body;
+
+  if (typeof email !== 'string' || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email.trim())) {
+    throw new AppError('メールアドレスの形式が不正です', 400);
+  }
+  assertMaxLength(email.trim(), MAX_EMAIL_LENGTH, 'メールアドレス');
+  if (role !== 'admin' && role !== 'member') {
+    throw new AppError('役割の指定が不正です', 400);
+  }
+  req.body.email = sanitizeString(email).toLowerCase();
+  req.body.role = role;
+
+  next();
+}
+
+/**
+ * Validate and normalize the name of a tenant
+ */
+export function validateTenantName(req: Request, _res: Response, next: NextFunction): void {
+  const { name } = req.body;
+
+  if (typeof name !== 'string' || sanitizeString(name) === '') {
+    throw new AppError('店舗名は必須です', 400);
+  }
+  req.body.name = sanitizeString(name);
+  assertMaxLength(req.body.name, MAX_TENANT_NAME_LENGTH, '店舗名');
+
+  next();
+}
+
+/**
+ * Validate the body of a tenant status update
+ */
+export function validateTenantStatus(req: Request, _res: Response, next: NextFunction): void {
+  if (req.body.status !== 'active' && req.body.status !== 'suspended') {
+    throw new AppError('ステータスの指定が不正です', 400);
+  }
 
   next();
 }

@@ -4,7 +4,7 @@
  */
 import { Router } from 'express';
 import { AppError } from '../middleware/errorHandler';
-import { requireTenant } from '../middleware/tenant';
+import { requireAdmin, requireTenant } from '../middleware/tenant';
 import { validateKeyId } from '../middleware/validators';
 import { findPlaintextOrderIds } from '../repositories/orders';
 import { setKeyId } from '../repositories/tenants';
@@ -27,6 +27,7 @@ router.get(
 /** PUT /encryption - Register the ID of the store key, once */
 router.put(
   '/',
+  requireAdmin,
   validateKeyId,
   asyncHandler(async (req, res) => {
     const { key_id } = req.body;

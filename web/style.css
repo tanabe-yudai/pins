@@ -449,11 +449,17 @@ textarea {
         height: 400px;
     }
 
+    .navbar .container {
+        flex-wrap: wrap;
+    }
+
     .nav-links {
+        flex-wrap: wrap;
         gap: 0.5rem;
     }
 
     .nav-links a {
+        white-space: nowrap;
         padding: 0.5rem;
         font-size: 0.9rem;
     }

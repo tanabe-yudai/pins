@@ -1,23 +1,17 @@
 /**
  * Authentication State Management
- * JWT-based authentication with CSRF double-submit cookie
+ * Session cookie authentication with CSRF double-submit cookie
  */
+
+import type { TenantMembership } from '../types';
 
 export interface User {
   sub: string;
   email: string;
   name: string | null;
-}
-
-/** Login error; code tells why when the page has to react to it */
-export class AuthError extends Error {
-  constructor(
-    message: string,
-    public code?: string
-  ) {
-    super(message);
-    this.name = 'AuthError';
-  }
+  /** Runs the service: may create and suspend stores */
+  is_operator: boolean;
+  tenants: TenantMembership[];
 }
 
 /**
@@ -68,41 +62,6 @@ class AuthManager {
 
     this.user = null;
     this.initialized = false;
-  }
-
-  /**
-   * Login with username and password
-   */
-  login(username: string, password: string): Promise<void> {
-    return this.authenticate('/api/auth/login', { username, password }, 'ログインに失敗しました');
-  }
-
-  /**
-   * Change password for users with UPDATE_PASSWORD required action, and login
-   */
-  changePassword(username: string, currentPassword: string, newPassword: string): Promise<void> {
-    return this.authenticate(
-      '/api/auth/change-password',
-      { username, currentPassword, newPassword },
-      'パスワードの変更に失敗しました'
-    );
-  }
-
-  private async authenticate(url: string, body: object, defaultError: string): Promise<void> {
-    const response = await fetch(url, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new AuthError(data.error || defaultError, data.code);
-    }
-
-    this.user = (await response.json()).user;
-    this.initialized = true;
   }
 }
 

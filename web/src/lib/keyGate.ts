@@ -4,10 +4,9 @@
 import * as api from './api';
 import { deriveStoreKey, generateCode, normalizeCode } from './crypto';
 import { restoreStoreKey, saveStoreKey } from './storeKey';
+import { getTenant } from './tenant';
 import { toast } from './toast';
 import { getElementById } from './utils';
-
-const HASH_PREFIX = '#key=';
 
 /**
  * Show a full-screen form until onSubmit succeeds.
@@ -90,9 +89,8 @@ async function setUpStoreKey(): Promise<void> {
     }
   );
   getElementById('copyLink').addEventListener('click', async () => {
-    await navigator.clipboard.writeText(
-      `${window.location.origin}/orders.html${HASH_PREFIX}${code}`
-    );
+    const params = new URLSearchParams({ tenant: String(getTenant()?.id), key: code });
+    await navigator.clipboard.writeText(`${window.location.origin}/orders.html#${params}`);
     toast.success('リンクをコピーしました');
   });
   await form;
@@ -115,12 +113,15 @@ function askForCode(keyId: string, initialError: string): Promise<void> {
   return form;
 }
 
+/** Each order takes two requests, and the API allows 100 per 15 minutes */
+const OLD_ORDERS_PER_LOAD = 20;
+
 /**
- * Encrypt the orders from before encryption. What fails is retried on the next page load.
+ * Encrypt the orders from before encryption, some on each page load until all are done
  */
 async function encryptOldOrders(ids: number[]): Promise<void> {
   try {
-    for (const id of ids) {
+    for (const id of ids.slice(0, OLD_ORDERS_PER_LOAD)) {
       await api.encryptStoredOrder(id);
     }
   } catch (error) {
@@ -130,28 +131,37 @@ async function encryptOldOrders(ids: number[]): Promise<void> {
 }
 
 /**
- * Take the code from a member link, and remove it from the address bar and the history
+ * Take the store and the code from a member link (#tenant=1&key=...), and remove them from
+ * the address bar and the history. Browsers do not send this part of the URL to the server.
  */
-function takeCodeFromUrl(): string | null {
+export function takeMemberLink(): { tenantId: string | null; code: string | null } {
   const { hash, pathname, search } = window.location;
-  if (!hash.startsWith(HASH_PREFIX)) return null;
-  window.history.replaceState(null, '', pathname + search);
-  return hash.slice(HASH_PREFIX.length);
+  const params = new URLSearchParams(hash.slice(1));
+  const link = { tenantId: params.get('tenant'), code: params.get('key') };
+  if (link.code) window.history.replaceState(null, '', pathname + search);
+  return link;
 }
 
 /**
  * Make the store key available, asking the user only when this device does not have it
  */
-export async function requireStoreKey(): Promise<void> {
+export async function requireStoreKey(linkCode: string | null): Promise<void> {
   if (!window.isSecureContext) {
     toast.error('暗号化にはHTTPSでの接続が必要です', 0);
     throw new Error('Web Crypto needs a secure context');
   }
 
-  const linkCode = takeCodeFromUrl();
-  const { key_id: keyId, plaintext_order_ids: oldOrderIds } = await api.getEncryptionState();
+  const state = await api.getEncryptionState().catch((error: Error) => {
+    toast.error(error.message, 0);
+    throw error;
+  });
+  const { key_id: keyId, plaintext_order_ids: oldOrderIds } = state;
 
   if (keyId === null) {
+    if (getTenant()?.role !== 'admin') {
+      toast.info('店舗の管理者が店舗キーを設定すると使えるようになります', 0);
+      throw new Error('The store key is not set up');
+    }
     await setUpStoreKey();
   } else if (!(await restoreStoreKey(keyId)) && !(linkCode && (await unlock(linkCode, keyId)))) {
     await askForCode(keyId, linkCode ? 'リンクの店舗キーが正しくありません' : '');

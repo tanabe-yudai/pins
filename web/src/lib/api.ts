@@ -6,7 +6,9 @@ import { getCsrfToken } from './auth';
 import { redirectToLogin } from './authGuard';
 import { decryptJson, encryptJson } from './crypto';
 import { getStoreKey } from './storeKey';
+import { getTenant } from './tenant';
 import type {
+  Member,
   Order,
   OrderContents,
   OrderWithHistory,
@@ -18,6 +20,8 @@ import type {
   CreateOrderRequest,
   UpdateStatusRequest,
   ApiError,
+  Role,
+  Tenant,
 } from '../types';
 
 /**
@@ -44,6 +48,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     'Content-Type': 'application/json',
     ...options.headers,
   };
+
+  const tenant = getTenant();
+  if (tenant) {
+    (headers as Record<string, string>)['X-Tenant-Id'] = String(tenant.id);
+  }
 
   // Add CSRF token for state-changing requests
   const method = options.method?.toUpperCase() || 'GET';
@@ -237,4 +246,53 @@ export function deleteOrder(id: number | string): Promise<{ message: string; id:
   return request<{ message: string; id: number }>(`/orders/${id}`, {
     method: 'DELETE',
   });
+}
+
+// ========================================
+// Members API (administrators only)
+// ========================================
+
+/**
+ * Get the administrators' emails and the invited members
+ */
+export function getMembers(): Promise<{ admins: string[]; members: Member[] }> {
+  return request('/members');
+}
+
+/**
+ * Invite an email address
+ */
+export function inviteMember(email: string, role: Role): Promise<Member> {
+  return request<Member>('/members', { method: 'POST', body: JSON.stringify({ email, role }) });
+}
+
+/**
+ * Remove a member
+ * @param id - Member ID
+ */
+export function deleteMember(id: number): Promise<{ message: string; id: number }> {
+  return request<{ message: string; id: number }>(`/members/${id}`, { method: 'DELETE' });
+}
+
+// ========================================
+// Tenants API (operators only)
+// ========================================
+
+export function getTenants(): Promise<Tenant[]> {
+  return request<Tenant[]>('/tenants');
+}
+
+/**
+ * Create a store and invite its first administrator
+ */
+export async function createTenant(name: string, email: string): Promise<void> {
+  await request('/tenants', { method: 'POST', body: JSON.stringify({ name, email }) });
+}
+
+export async function addTenantAdmin(id: number, email: string): Promise<void> {
+  await request(`/tenants/${id}/admins`, { method: 'POST', body: JSON.stringify({ email }) });
+}
+
+export async function setTenantStatus(id: number, status: Tenant['status']): Promise<void> {
+  await request(`/tenants/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
 }
