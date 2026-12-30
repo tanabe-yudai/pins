@@ -237,6 +237,27 @@ export async function updateStatus(
 }
 
 /**
+ * Correct an entry in the history of a pin
+ */
+export async function updateHistoryEntry(
+  pinId: string,
+  entryId: number,
+  contents: object
+): Promise<void> {
+  await request(`/orders/${pinId}/history/${entryId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ encrypted_data: await encryptHistoryContents(contents) }),
+  });
+}
+
+/**
+ * Delete an entry from the history of a pin
+ */
+export async function deleteHistoryEntry(pinId: string, entryId: number): Promise<void> {
+  await request(`/orders/${pinId}/history/${entryId}`, { method: 'DELETE' });
+}
+
+/**
  * Delete a pin with its history
  */
 export async function deletePin(id: string): Promise<void> {

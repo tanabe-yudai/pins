@@ -10,7 +10,7 @@ import { setSanitizedContent } from '../lib/sanitize';
 import { initPage } from '../lib/page';
 import { getUseCase } from '../lib/useCase';
 import type { User } from '../lib/auth';
-import type { PinWithHistory } from '../types';
+import type { HistoryEntry, PinWithHistory } from '../types';
 
 // Get pin ID from URL
 const urlParams = new URLSearchParams(window.location.search);
@@ -18,6 +18,9 @@ const pinId = urlParams.get('id');
 
 // Store current pin data to avoid redundant API calls
 let currentPin: PinWithHistory | null = null;
+
+// Entry of the history that the form corrects, or null if it adds a new one
+let editedEntry: HistoryEntry | null = null;
 
 let user: User;
 
@@ -110,10 +113,11 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
       useCase.entryForm
         ? `
     <div class="detail-section">
-      <h3>${useCase.entryForm.title}</h3>
+      <h3 id="entryFormTitle"></h3>
       <form id="entryForm">
         ${useCase.entryForm.html}
-        <button type="submit" class="btn-primary">記録する</button>
+        <button type="submit" class="btn-primary" id="entrySubmit"></button>
+        <button type="button" class="btn-entry" id="entryCancel">キャンセル</button>
       </form>
     </div>
     `
@@ -137,8 +141,9 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
   deleteButton.addEventListener('click', handleDeletePin);
 
   if (useCase.entryForm) {
-    useCase.entryForm.reset(user);
-    getElementById('entryForm').addEventListener('submit', handleAddEntry);
+    editEntry(null);
+    getElementById('entryForm').addEventListener('submit', handleSaveEntry);
+    getElementById('entryCancel').addEventListener('click', () => editEntry(null));
   }
 
   // Initialize map and add marker (only if coordinates are not default 0,0)
@@ -172,6 +177,16 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
         </div>
         ${useCase.historyHtml(item, pin)}
         <div class="history-time">${formatDate(item.changed_at)}</div>
+        ${
+          useCase.entryForm?.fill
+            ? `
+        <div class="history-actions">
+          <button type="button" class="btn-entry" data-action="edit">修正</button>
+          <button type="button" class="btn-entry btn-entry-delete" data-action="delete">削除</button>
+        </div>
+        `
+            : ''
+        }
       </div>
     `
     )
@@ -180,6 +195,16 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
   const historyList = getElementById('historyList');
   if (historyHtml) {
     setSanitizedContent(historyList, historyHtml);
+    historyList.querySelectorAll('.history-item').forEach((element, index) => {
+      const entry = history[index];
+      element.querySelector('[data-action=edit]')?.addEventListener('click', () => {
+        editEntry(entry);
+        getElementById('entryFormTitle').scrollIntoView({ behavior: 'smooth' });
+      });
+      element
+        .querySelector<HTMLButtonElement>('[data-action=delete]')
+        ?.addEventListener('click', e => handleDeleteEntry(entry, e.target as HTMLButtonElement));
+    });
   } else {
     showEmptyState(historyList, '履歴がありません');
   }
@@ -198,25 +223,61 @@ function openNavigationForPin(): void {
 }
 
 /**
- * Add an entry to the history with the form of the use case
+ * Let the form of the use case correct an entry, or add a new one if it is null
  */
-async function handleAddEntry(e: Event): Promise<void> {
+function editEntry(entry: HistoryEntry | null): void {
+  const { entryForm } = getUseCase();
+  if (!entryForm) return;
+
+  editedEntry = entry;
+  if (entry) entryForm.fill?.(entry);
+  else entryForm.reset(user);
+  getElementById('entryFormTitle').textContent = entry ? '記録を修正' : entryForm.title;
+  getElementById('entrySubmit').textContent = entry ? '修正を保存' : '記録する';
+  getElementById('entryCancel').hidden = !entry;
+}
+
+/**
+ * Save the entry in the form of the use case
+ */
+async function handleSaveEntry(e: Event): Promise<void> {
   e.preventDefault();
   const { entryForm } = getUseCase();
   if (!entryForm || !pinId) return;
 
   const { status, contents } = entryForm.read();
-  const button = (e.target as HTMLFormElement).querySelector('button')!;
+  const edited = editedEntry;
+  const button = getElementById<HTMLButtonElement>('entrySubmit');
   button.disabled = true;
   try {
-    await api.updateStatus(pinId, status, contents);
+    if (edited) await api.updateHistoryEntry(pinId, edited.id, contents);
+    else await api.updateStatus(pinId, status, contents);
   } catch (error) {
-    console.error('Error adding entry:', error);
-    toast.error('記録に失敗しました');
+    console.error('Error saving entry:', error);
+    toast.error(edited ? '修正に失敗しました' : '記録に失敗しました');
     button.disabled = false;
     return;
   }
-  toast.success('記録しました');
+  toast.success(edited ? '修正しました' : '記録しました');
+  await loadPinDetail();
+}
+
+/**
+ * Delete an entry of the history after the user confirms
+ */
+async function handleDeleteEntry(entry: HistoryEntry, button: HTMLButtonElement): Promise<void> {
+  if (!pinId || !confirm('この記録を削除してもよろしいですか？')) return;
+
+  button.disabled = true;
+  try {
+    await api.deleteHistoryEntry(pinId, entry.id);
+  } catch (error) {
+    console.error('Error deleting entry:', error);
+    toast.error('記録の削除に失敗しました');
+    button.disabled = false;
+    return;
+  }
+  toast.success('記録を削除しました');
   await loadPinDetail();
 }
 

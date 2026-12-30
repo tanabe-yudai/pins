@@ -5,8 +5,9 @@ import { Request, Router } from 'express';
 import { AppError } from '../middleware/errorHandler';
 import { requireStoreKey } from '../middleware/store';
 import {
-  validateEncryptedOrder,
+  validateEncryptedData,
   validateEncryption,
+  validateEntryId,
   validateId,
   validateStatus,
 } from '../middleware/validators';
@@ -49,7 +50,7 @@ router.get(
 router.post(
   '/',
   requireStoreKey,
-  validateEncryptedOrder,
+  validateEncryptedData,
   asyncHandler(async (req, res) => {
     res.status(201).json(await orders.createOrder(useCaseOf(req), req.body));
   })
@@ -73,7 +74,7 @@ router.put(
   '/:id',
   validateId,
   requireStoreKey,
-  validateEncryptedOrder,
+  validateEncryptedData,
   asyncHandler(async (req, res) => {
     res.json(orNotFound(await orders.updateOrder(useCaseOf(req).id, req.params.id, req.body)));
   })
@@ -91,6 +92,36 @@ router.put(
       throw new AppError('案件が見つかりません', 404);
     }
     res.json({ id: parseInt(id, 10) });
+  })
+);
+
+/** PUT /orders/:id/history/:entryId - Correct a history entry */
+router.put(
+  '/:id/history/:entryId',
+  validateId,
+  validateEntryId,
+  requireStoreKey,
+  validateEncryptedData,
+  asyncHandler(async (req, res) => {
+    const { id, entryId } = req.params;
+    if (!(await orders.updateHistoryEntry(useCaseOf(req), id, entryId, req.body.encrypted_data))) {
+      throw new AppError('記録が見つかりません', 404);
+    }
+    res.json({ id: parseInt(entryId, 10) });
+  })
+);
+
+/** DELETE /orders/:id/history/:entryId - Delete a history entry */
+router.delete(
+  '/:id/history/:entryId',
+  validateId,
+  validateEntryId,
+  asyncHandler(async (req, res) => {
+    const { id, entryId } = req.params;
+    if (!(await orders.deleteHistoryEntry(useCaseOf(req), id, entryId))) {
+      throw new AppError('記録が見つかりません', 404);
+    }
+    res.json({ id: parseInt(entryId, 10) });
   })
 );
 

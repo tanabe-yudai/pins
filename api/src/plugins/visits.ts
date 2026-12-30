@@ -4,7 +4,7 @@
 import type { PluginFactory } from '../plugin';
 
 const visits: PluginFactory = () => ({
-  useCases: [{ id: 'visits', statuses: ['planned', 'visited'] }],
+  useCases: [{ id: 'visits', statuses: ['planned', 'visited'], editableStatuses: ['visited'] }],
 });
 
 export default visits;

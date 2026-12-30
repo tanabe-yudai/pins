@@ -34,6 +34,11 @@ export interface UseCase {
   id: string;
   /** Statuses that a pin can have. New pins get the first one */
   statuses: readonly string[];
+  /**
+   * Statuses whose history entries can be corrected and deleted, because they are records
+   * that people type in. By default none, so that the history is a reliable log
+   */
+  editableStatuses?: readonly string[];
 }
 
 export interface Plugin {

@@ -97,6 +97,11 @@ export interface UseCase<C extends object = object, H extends object = object> {
     html: string;
     reset(user: User): void;
     read(): { status: string; contents: H };
+    /**
+     * Fill in an entry to correct it. With this, every entry on the page can be corrected and
+     * deleted, so the API must list their statuses in editableStatuses
+     */
+    fill?(entry: HistoryEntry<H>): void;
   };
   /** Whether pins in the list and on the map need their history */
   listsHistory?: boolean;
