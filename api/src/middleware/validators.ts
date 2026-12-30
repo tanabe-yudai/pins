@@ -5,6 +5,7 @@ import { VALID_STATUSES, isValidStatus } from '../types';
 // Security: Maximum allowed string lengths
 const MAX_ADDRESS_LENGTH = 500;
 const MAX_NOTE_LENGTH = 1000;
+const MAX_EMAIL_LENGTH = 254;
 
 /**
  * Trim whitespace and remove null bytes
@@ -117,6 +118,21 @@ export function validateGeocode(req: Request, _res: Response, next: NextFunction
   }
   assertMaxLength(address, MAX_ADDRESS_LENGTH, '住所');
   req.body.address = sanitizeString(address);
+
+  next();
+}
+
+/**
+ * Validate and normalize the body of an invitation
+ */
+export function validateInvitation(req: Request, _res: Response, next: NextFunction): void {
+  const { email } = req.body;
+
+  if (typeof email !== 'string' || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email.trim())) {
+    throw new AppError('メールアドレスの形式が不正です', 400);
+  }
+  assertMaxLength(email.trim(), MAX_EMAIL_LENGTH, 'メールアドレス');
+  req.body.email = sanitizeString(email).toLowerCase();
 
   next();
 }

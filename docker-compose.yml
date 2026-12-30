@@ -29,10 +29,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_NAME: ${DB_NAME:-pindeli}
       PORT: 3001
-      # Override OIDC_ISSUER_URL for container-to-container communication
-      OIDC_ISSUER_URL: http://keycloak:8080/realms/suzukiya
-      # Browser-accessible URL for OIDC redirects
-      OIDC_BROWSER_ISSUER_URL: http://localhost:8080/realms/suzukiya
     ports:
       - "3001:3001"
     depends_on:
@@ -65,28 +61,12 @@ services:
       - ./web/delivery.html:/app/delivery.html
       - ./web/detail.html:/app/detail.html
       - ./web/login.html:/app/login.html
+      - ./web/members.html:/app/members.html
       - ./web/style.css:/app/style.css
       - ./web/vite.config.ts:/app/vite.config.ts
       - ./web/package.json:/app/package.json
       - web_node_modules:/app/node_modules
     command: sh -c "npm install && npm run dev"
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:24.0
-    container_name: pindeli-keycloak
-    environment:
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-pindeli}
-      KC_DB_USERNAME: ${DB_USER:-postgres}
-      KC_DB_PASSWORD: ${DB_PASSWORD:-postgres}
-    command: start-dev
-    ports:
-      - "8080:8080"
-    depends_on:
-      db:
-        condition: service_healthy
 
 volumes:
   postgres_data:

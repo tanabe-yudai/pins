@@ -1,35 +1,23 @@
 /**
  * Authentication Middleware
- * JWT-based authentication using HttpOnly cookies
+ * Session-based authentication using an HttpOnly cookie
  */
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
-import { verifyAccessToken, refreshAccessToken } from '../services/oidc';
-import {
-  ACCESS_TOKEN_COOKIE,
-  CSRF_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
-  setTokenCookies,
-} from '../services/session';
-import { TokenUser } from '../types';
+import { CSRF_TOKEN_COOKIE, SESSION_COOKIE, getSessionUser } from '../services/session';
+import { CurrentUser } from '../types';
+import { asyncHandler } from '../utils/asyncHandler';
 
 declare module 'express-serve-static-core' {
   interface Request {
-    user?: TokenUser;
+    user?: CurrentUser;
   }
 }
 
 /**
  * Public routes that don't require authentication
  */
-const PUBLIC_ROUTES = [
-  '/health',
-  '/auth/login',
-  '/auth/change-password',
-  '/auth/oidc',
-  '/auth/oidc/callback',
-  '/auth/oidc/status',
-];
+const PUBLIC_ROUTES = ['/health', '/auth/oidc', '/auth/oidc/callback', '/auth/oidc/status'];
 
 function isPublicRoute(path: string): boolean {
   return PUBLIC_ROUTES.some(route => path === route || path.startsWith(route + '/'));
@@ -37,49 +25,32 @@ function isPublicRoute(path: string): boolean {
 
 /**
  * Main authentication middleware
- * Validates JWT from cookie and attaches user to request
+ * Looks up the session from the cookie and attaches its user to the request
  */
-export async function authMiddleware(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  if (isPublicRoute(req.path)) {
-    return next();
+export const authMiddleware = asyncHandler(async (req, _res, next) => {
+  if (isPublicRoute(req.path)) return next();
+
+  const sessionId = req.cookies?.[SESSION_COOKIE];
+  if (!sessionId) {
+    throw new AppError('認証が必要です', 401);
   }
 
-  const accessToken = req.cookies?.[ACCESS_TOKEN_COOKIE];
-  const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
-
-  if (!accessToken && !refreshToken) {
-    return next(new AppError('認証が必要です', 401));
+  const user = await getSessionUser(sessionId);
+  if (!user) {
+    throw new AppError('セッションが無効または期限切れです', 401);
   }
+  req.user = user;
+  next();
+});
 
-  // 1. Validate access_token
-  if (accessToken) {
-    try {
-      req.user = await verifyAccessToken(accessToken);
-      return next();
-    } catch {
-      // access_token invalid/expired, try refresh
-    }
+/**
+ * Let only administrators through
+ */
+export function requireAdmin(req: Request, _res: Response, next: NextFunction): void {
+  if (req.user?.role !== 'admin') {
+    return next(new AppError('管理者だけが利用できます', 403));
   }
-
-  // 2. Try refresh
-  if (refreshToken) {
-    try {
-      const tokens = await refreshAccessToken(refreshToken);
-      if (tokens) {
-        setTokenCookies(res, tokens);
-        req.user = await verifyAccessToken(tokens.accessToken);
-        return next();
-      }
-    } catch (error) {
-      console.error('Token refresh failed:', error);
-    }
-  }
-
-  return next(new AppError('セッションが無効または期限切れです', 401));
+  next();
 }
 
 /**
