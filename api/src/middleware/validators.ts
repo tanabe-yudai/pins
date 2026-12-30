@@ -2,9 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
 import { VALID_STATUSES, isValidStatus } from '../types';
 
-// Security: Maximum allowed string lengths
+// Security: Maximum allowed string length
 const MAX_ADDRESS_LENGTH = 500;
-const MAX_NOTE_LENGTH = 1000;
 
 /**
  * Trim whitespace and remove null bytes
@@ -20,59 +19,51 @@ function assertMaxLength(value: string, max: number, label: string): void {
   }
 }
 
-function assertInRange(value: unknown, limit: number, label: string): void {
-  const num = parseFloat(String(value));
-  if (isNaN(num) || Math.abs(num) > limit) {
-    throw new AppError(`${label}は-${limit}から${limit}の範囲で指定してください`, 400);
-  }
-}
+/** Format written by web/src/lib/crypto.ts: version, then Base64 of IV and ciphertext */
+const ENCRYPTED_DATA_PATTERN = /^v1\.[A-Za-z0-9+/]{40,}={0,2}$/;
+const KEY_ID_PATTERN = /^[A-Za-z0-9+/]{22}==$/;
 
-function assertNonNegativeInteger(value: unknown, label: string): void {
-  if (value === undefined || value === null) return;
-  const num = parseInt(String(value), 10);
-  if (isNaN(num) || num < 0) {
-    throw new AppError(`${label}は0以上の整数で指定してください`, 400);
+function assertEncrypted(value: unknown): void {
+  if (typeof value !== 'string' || !ENCRYPTED_DATA_PATTERN.test(value)) {
+    throw new AppError('暗号化されたデータが必要です', 400);
   }
 }
 
 /**
- * Validate and normalize the body of an order creation request
+ * Validate the encrypted contents of an order.
+ * The server cannot read them, so the web form checks the values before encryption.
  */
-export function validateOrder(req: Request, _res: Response, next: NextFunction): void {
-  const { address, lat, lng, amount, eta, duration, note } = req.body;
+export function validateEncryptedOrder(req: Request, _res: Response, next: NextFunction): void {
+  assertEncrypted(req.body.encrypted_data);
+  next();
+}
 
-  // Either address OR lat/lng is required
-  const hasAddress = address && address.trim() !== '';
-  const hasCoordinates = lat !== undefined && lat !== null && lng !== undefined && lng !== null;
-  if (!hasAddress && !hasCoordinates) {
-    throw new AppError('住所または緯度経度が必要です', 400);
+/**
+ * Validate the body of a request that encrypts an old order and its history
+ */
+export function validateEncryption(req: Request, _res: Response, next: NextFunction): void {
+  const { encrypted_data, history } = req.body;
+  assertEncrypted(encrypted_data);
+  if (!Array.isArray(history)) {
+    throw new AppError('ステータス履歴が必要です', 400);
   }
-
-  if (hasAddress) {
-    assertMaxLength(address, MAX_ADDRESS_LENGTH, '住所');
+  for (const entry of history) {
+    if (!Number.isInteger(entry?.id)) {
+      throw new AppError('有効なIDを指定してください', 400);
+    }
+    assertEncrypted(entry.encrypted_data);
   }
-  if (note) {
-    assertMaxLength(note, MAX_NOTE_LENGTH, '備考');
-    req.body.note = sanitizeString(note);
+  next();
+}
+
+/**
+ * Validate the ID of the store key
+ */
+export function validateKeyId(req: Request, _res: Response, next: NextFunction): void {
+  const { key_id } = req.body;
+  if (typeof key_id !== 'string' || !KEY_ID_PATTERN.test(key_id)) {
+    throw new AppError('店舗キーのIDが不正です', 400);
   }
-  req.body.address = hasAddress ? sanitizeString(address) : '';
-
-  if (hasCoordinates) {
-    assertInRange(lat, 90, '緯度');
-    assertInRange(lng, 180, '経度');
-  } else {
-    // (0, 0) marks an order without coordinates
-    req.body.lat = 0;
-    req.body.lng = 0;
-  }
-
-  assertNonNegativeInteger(amount, '金額');
-  assertNonNegativeInteger(duration, '所要時間');
-
-  if (eta && isNaN(new Date(eta).getTime())) {
-    throw new AppError('配達予定時刻の形式が不正です', 400);
-  }
-
   next();
 }
 
@@ -80,7 +71,7 @@ export function validateOrder(req: Request, _res: Response, next: NextFunction):
  * Validate the body of a status update request
  */
 export function validateStatus(req: Request, _res: Response, next: NextFunction): void {
-  const { status } = req.body;
+  const { status, encrypted_data } = req.body;
 
   if (!status) {
     throw new AppError('ステータスは必須です', 400);
@@ -90,6 +81,9 @@ export function validateStatus(req: Request, _res: Response, next: NextFunction)
       `ステータスは ${VALID_STATUSES.join(', ')} のいずれかを指定してください`,
       400
     );
+  }
+  if (encrypted_data !== undefined && encrypted_data !== null) {
+    assertEncrypted(encrypted_data);
   }
 
   next();

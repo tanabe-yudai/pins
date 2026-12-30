@@ -17,6 +17,8 @@ export default [
       },
       globals: {
         google: 'readonly',
+        crypto: 'readonly',
+        indexedDB: 'readonly',
         document: 'readonly',
         window: 'readonly',
         console: 'readonly',

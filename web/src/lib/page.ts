@@ -4,11 +4,12 @@
 import { auth } from './auth';
 import { requireAuth } from './authGuard';
 import { initSiteTitle } from './config';
+import { requireStoreKey } from './keyGate';
 import { initTheme, toggleTheme } from './theme';
 import { getElementById } from './utils';
 
 /**
- * Initialize theme, title and navbar.
+ * Initialize theme, title and navbar, and unlock the store key.
  * Rejects after redirecting to the login page if the user is not authenticated.
  */
 export async function initPage(title: string): Promise<void> {
@@ -22,4 +23,6 @@ export async function initPage(title: string): Promise<void> {
     await auth.logout();
     window.location.href = '/login.html';
   });
+
+  await requireStoreKey();
 }

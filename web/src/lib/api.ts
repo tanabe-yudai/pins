@@ -4,9 +4,17 @@
 import { API_BASE_URL } from './config';
 import { getCsrfToken } from './auth';
 import { redirectToLogin } from './authGuard';
+import { decryptJson, encryptJson } from './crypto';
+import { getStoreKey } from './storeKey';
 import type {
   Order,
+  OrderContents,
   OrderWithHistory,
+  StatusHistory,
+  HistoryContents,
+  Stored,
+  StoredOrderWithHistory,
+  EncryptionState,
   CreateOrderRequest,
   UpdateStatusRequest,
   ApiError,
@@ -75,26 +83,96 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 // ========================================
-// Orders API
+// Encryption
 // ========================================
 
+const encryptOrderContents = (contents: OrderContents): Promise<string> =>
+  encryptJson(getStoreKey(), 'order', contents);
+
+const encryptHistoryContents = (contents: HistoryContents): Promise<string> =>
+  encryptJson(getStoreKey(), 'history', contents);
+
 /**
- * Convert order coordinates from string to number
+ * Decrypt an order. An order from before encryption is plaintext,
+ * with its coordinates as strings.
  */
-function normalizeOrder<T extends Order>(order: T): T {
-  return {
-    ...order,
-    lat: typeof order.lat === 'string' ? parseFloat(order.lat) : order.lat,
-    lng: typeof order.lng === 'string' ? parseFloat(order.lng) : order.lng,
-  };
+async function decryptOrder<T extends Stored<Order>>(order: T): Promise<T> {
+  if (order.encrypted_data === null) {
+    return { ...order, lat: Number(order.lat), lng: Number(order.lng) };
+  }
+  const contents = await decryptJson<OrderContents>(getStoreKey(), 'order', order.encrypted_data);
+  return { ...order, ...contents };
 }
+
+async function decryptHistory(entry: Stored<StatusHistory>): Promise<StatusHistory> {
+  if (entry.encrypted_data === null) return entry;
+  const contents = await decryptJson<HistoryContents>(
+    getStoreKey(),
+    'history',
+    entry.encrypted_data
+  );
+  return { ...entry, ...contents };
+}
+
+/**
+ * Get the ID of the store key and the orders that are not encrypted yet
+ */
+export function getEncryptionState(): Promise<EncryptionState> {
+  return request<EncryptionState>('/encryption');
+}
+
+/**
+ * Register the ID of a new store key. Fails with status 409 if the store already has a key.
+ */
+export async function registerKeyId(keyId: string): Promise<void> {
+  await request('/encryption', { method: 'PUT', body: JSON.stringify({ key_id: keyId }) });
+}
+
+/**
+ * Encrypt an order that was created before encryption, including its history
+ */
+export async function encryptStoredOrder(id: number): Promise<void> {
+  const order = await request<StoredOrderWithHistory>(`/orders/${id}`);
+  const { customer_name, address, lat, lng, amount, eta, duration, note } =
+    await decryptOrder(order);
+
+  const encrypted_data =
+    order.encrypted_data ??
+    (await encryptOrderContents({
+      customer_name,
+      address,
+      lat,
+      lng,
+      amount,
+      eta,
+      duration,
+      note,
+    }));
+  const history = await Promise.all(
+    order.history
+      .filter(entry => entry.encrypted_data === null)
+      .map(async ({ id: entryId, note: entryNote, received_amount }) => ({
+        id: entryId,
+        encrypted_data: await encryptHistoryContents({ note: entryNote, received_amount }),
+      }))
+  );
+
+  await request(`/orders/${id}/encryption`, {
+    method: 'PUT',
+    body: JSON.stringify({ encrypted_data, history }),
+  });
+}
+
+// ========================================
+// Orders API
+// ========================================
 
 /**
  * Get all orders
  */
 export async function getOrders(): Promise<Order[]> {
-  const orders = await request<Order[]>('/orders');
-  return orders.map(normalizeOrder);
+  const orders = await request<Stored<Order>[]>('/orders');
+  return Promise.all(orders.map(decryptOrder));
 }
 
 /**
@@ -102,8 +180,11 @@ export async function getOrders(): Promise<Order[]> {
  * @param id - Order ID
  */
 export async function getOrder(id: number | string): Promise<OrderWithHistory> {
-  const order = await request<OrderWithHistory>(`/orders/${id}`);
-  return normalizeOrder(order);
+  const order = await request<StoredOrderWithHistory>(`/orders/${id}`);
+  return {
+    ...(await decryptOrder(order)),
+    history: await Promise.all(order.history.map(decryptHistory)),
+  };
 }
 
 /**
@@ -111,11 +192,21 @@ export async function getOrder(id: number | string): Promise<OrderWithHistory> {
  * @param data - Order data
  */
 export async function createOrder(data: CreateOrderRequest): Promise<Order> {
-  const order = await request<Order>('/orders', {
-    method: 'POST',
-    body: JSON.stringify(data),
+  const encrypted_data = await encryptOrderContents({
+    customer_name: data.customer_name ?? null,
+    address: data.address,
+    lat: data.lat,
+    lng: data.lng,
+    amount: data.amount ?? null,
+    eta: data.eta ?? null,
+    duration: data.duration ?? null,
+    note: data.note ?? null,
   });
-  return normalizeOrder(order);
+  const order = await request<Stored<Order>>('/orders', {
+    method: 'POST',
+    body: JSON.stringify({ encrypted_data }),
+  });
+  return decryptOrder(order);
 }
 
 /**
@@ -125,13 +216,17 @@ export async function createOrder(data: CreateOrderRequest): Promise<Order> {
  */
 export async function updateOrderStatus(
   id: number | string,
-  change: UpdateStatusRequest
+  { status, note = null, received_amount = null }: UpdateStatusRequest
 ): Promise<Order> {
-  const order = await request<Order>(`/orders/${id}/status`, {
+  const hasContents = note !== null || received_amount !== null;
+  const order = await request<Stored<Order>>(`/orders/${id}/status`, {
     method: 'PATCH',
-    body: JSON.stringify(change),
+    body: JSON.stringify({
+      status,
+      encrypted_data: hasContents ? await encryptHistoryContents({ note, received_amount }) : null,
+    }),
   });
-  return normalizeOrder(order);
+  return decryptOrder(order);
 }
 
 /**

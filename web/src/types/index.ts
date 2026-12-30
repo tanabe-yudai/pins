@@ -40,6 +40,27 @@ export interface OrderWithHistory extends Order {
   history: StatusHistory[];
 }
 
+/** Order contents that are stored encrypted */
+export type OrderContents = Pick<
+  Order,
+  'customer_name' | 'address' | 'lat' | 'lng' | 'amount' | 'eta' | 'duration' | 'note'
+>;
+
+/** Status history contents that are stored encrypted */
+export type HistoryContents = Pick<StatusHistory, 'note' | 'received_amount'>;
+
+/** Adds the encrypted contents; null on data from before encryption, which is plaintext */
+export type Stored<T> = T & { encrypted_data: string | null };
+
+/** Order with history as the API returns it */
+export type StoredOrderWithHistory = Stored<Order> & { history: Stored<StatusHistory>[] };
+
+/** Encryption state of the store */
+export interface EncryptionState {
+  key_id: string | null;
+  plaintext_order_ids: number[];
+}
+
 // ========================================
 // API Types
 // ========================================

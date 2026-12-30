@@ -1,18 +1,8 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import { TestClient } from './helpers/client';
+import { fakeEncrypted, registerKey } from './helpers/encryption';
 import { setupApp } from './helpers/setup';
-
-const ORDER = {
-  customer_name: '田中様',
-  address: '東京都渋谷区神南1-1-1',
-  lat: 35.6627,
-  lng: 139.6981,
-  amount: 1500,
-  eta: '2030-01-02T03:04',
-  duration: 15,
-  note: 'マンション1階',
-};
 
 describe('orders API', () => {
   const ctx = setupApp();
@@ -20,10 +10,11 @@ describe('orders API', () => {
 
   before(async () => {
     client = await ctx.login();
+    await registerKey(client);
   });
 
-  const createOrder = async (overrides: object = {}): Promise<number> => {
-    const res = await client.request('POST', '/orders', { ...ORDER, ...overrides });
+  const createOrder = async (): Promise<number> => {
+    const res = await client.request('POST', '/orders', { encrypted_data: fakeEncrypted('order') });
     assert.equal(res.status, 201);
     return res.body.id;
   };
@@ -36,51 +27,33 @@ describe('orders API', () => {
   });
 
   it('creates an order as pending and records the first history entry', async () => {
-    const created = await client.request('POST', '/orders', ORDER);
+    const encrypted_data = fakeEncrypted('new order');
+    const created = await client.request('POST', '/orders', { encrypted_data });
     assert.equal(created.status, 201);
     assert.equal(created.body.status, 'pending');
-    assert.equal(created.body.customer_name, ORDER.customer_name);
-    assert.equal(created.body.amount, 1500);
+    assert.equal(created.body.encrypted_data, encrypted_data);
 
     const { status, body } = await client.request('GET', `/orders/${created.body.id}`);
     assert.equal(status, 200);
-    assert.equal(body.address, ORDER.address);
-    assert.equal(body.lat, '35.66270000');
+    assert.equal(body.encrypted_data, encrypted_data);
     assert.equal(body.history.length, 1);
     assert.equal(body.history[0].status, 'pending');
-    assert.equal(body.history[0].note, 'Order created');
   });
 
-  it('stores null for omitted optional fields and keeps an amount of 0', async () => {
-    const { body } = await client.request('POST', '/orders', { address: ' 住所のみ ', amount: 0 });
-    assert.equal(body.address, '住所のみ');
-    assert.equal(body.amount, 0);
-    assert.equal(body.lat, '0.00000000');
-    for (const key of ['customer_name', 'eta', 'duration', 'note']) assert.equal(body[key], null);
-  });
-
-  it('accepts coordinates without an address', async () => {
-    const { status, body } = await client.request('POST', '/orders', { lat: 35, lng: 139 });
-    assert.equal(status, 201);
-    assert.equal(body.address, '');
-  });
-
-  it('rejects invalid orders', async () => {
-    const cases: [object, string][] = [
-      [{}, '住所または緯度経度が必要です'],
-      [{ address: 'a'.repeat(501) }, '住所は500文字以内で入力してください'],
-      [{ address: 'a', note: 'n'.repeat(1001) }, '備考は1000文字以内で入力してください'],
-      [{ lat: 91, lng: 0 }, '緯度は-90から90の範囲で指定してください'],
-      [{ lat: 0, lng: 181 }, '経度は-180から180の範囲で指定してください'],
-      [{ address: 'a', amount: -1 }, '金額は0以上の整数で指定してください'],
-      [{ address: 'a', duration: 'x' }, '所要時間は0以上の整数で指定してください'],
-      [{ address: 'a', eta: 'x' }, '配達予定時刻の形式が不正です'],
-    ];
-    for (const [body, message] of cases) {
+  it('never stores plaintext', async () => {
+    const plaintext = { address: '東京都渋谷区神南1-1-1', lat: 35.6627, lng: 139.6981 };
+    const refused = [plaintext, { encrypted_data: '東京都渋谷区神南1-1-1' }, { encrypted_data: 1 }];
+    for (const body of refused) {
       const res = await client.request('POST', '/orders', body);
-      assert.equal(res.status, 400, message);
-      assert.equal(res.body.error, message);
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error, '暗号化されたデータが必要です');
     }
+
+    const { body } = await client.request('POST', '/orders', {
+      ...plaintext,
+      encrypted_data: fakeEncrypted('order'),
+    });
+    for (const key of ['address', 'lat', 'lng']) assert.equal(body[key], null);
   });
 
   it('lists orders, newest first', async () => {
@@ -96,30 +69,27 @@ describe('orders API', () => {
     const res = await client.request('PATCH', `/orders/${id}/status`, { status: 'delivering' });
     assert.equal(res.status, 200);
     assert.equal(res.body.status, 'delivering');
-    await client.request('PATCH', `/orders/${id}/status`, {
-      status: 'delivered',
-      note: '手渡し',
-      received_amount: 2000,
-    });
+    const encrypted_data = fakeEncrypted('received 2000');
+    await client.request('PATCH', `/orders/${id}/status`, { status: 'delivered', encrypted_data });
 
     const { body } = await client.request('GET', `/orders/${id}`);
     assert.deepEqual(
-      body.history.map((h: Record<string, unknown>) => [h.status, h.note, h.received_amount]),
+      body.history.map((h: Record<string, unknown>) => [h.status, h.encrypted_data]),
       [
-        ['delivered', '手渡し', 2000],
-        ['delivering', 'Status changed to delivering', null],
-        ['pending', 'Order created', null],
+        ['delivered', encrypted_data],
+        ['delivering', null],
+        ['pending', null],
       ]
     );
   });
 
-  it('rolls the status back when the history entry cannot be written', async () => {
+  it('refuses plaintext in a status update and leaves the status', async () => {
     const id = await createOrder();
     const res = await client.request('PATCH', `/orders/${id}/status`, {
       status: 'delivering',
-      received_amount: 'not a number',
+      encrypted_data: 'plain note',
     });
-    assert.equal(res.status, 500);
+    assert.equal(res.status, 400);
     const { body } = await client.request('GET', `/orders/${id}`);
     assert.equal(body.status, 'pending');
     assert.equal(body.history.length, 1);
@@ -134,13 +104,12 @@ describe('orders API', () => {
     assert.equal(unknown.status, 400);
   });
 
-  it('updates only the given fields', async () => {
+  it('replaces the contents', async () => {
     const id = await createOrder();
-    const res = await client.request('PUT', `/orders/${id}`, { amount: 999 });
+    const encrypted_data = fakeEncrypted('changed order');
+    const res = await client.request('PUT', `/orders/${id}`, { encrypted_data });
     assert.equal(res.status, 200);
-    assert.equal(res.body.amount, 999);
-    assert.equal(res.body.address, ORDER.address);
-    assert.equal(res.body.note, ORDER.note);
+    assert.equal(res.body.encrypted_data, encrypted_data);
   });
 
   it('deletes an order', async () => {
@@ -154,7 +123,7 @@ describe('orders API', () => {
   it('returns 404 for a missing order and 400 for a bad id', async () => {
     const requests: [string, string, object?][] = [
       ['GET', '/orders/999999'],
-      ['PUT', '/orders/999999', { amount: 1 }],
+      ['PUT', '/orders/999999', { encrypted_data: fakeEncrypted('order') }],
       ['PATCH', '/orders/999999/status', { status: 'delivered' }],
       ['DELETE', '/orders/999999'],
     ];

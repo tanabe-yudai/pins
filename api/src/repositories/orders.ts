@@ -5,23 +5,22 @@
 import { PoolClient } from 'pg';
 import pool, { withTransaction } from '../config/database';
 import {
-  CreateOrderRequest,
+  EncryptOrderRequest,
   Order,
+  OrderContentsRequest,
   OrderWithHistory,
   StatusHistory,
-  UpdateOrderRequest,
   UpdateStatusRequest,
 } from '../types';
 
 async function addHistory(
   client: PoolClient,
   orderId: number,
-  { status, note, received_amount }: UpdateStatusRequest
+  { status, encrypted_data }: UpdateStatusRequest
 ): Promise<void> {
   await client.query(
-    `INSERT INTO status_history (order_id, status, note, received_amount)
-     VALUES ($1, $2, $3, $4)`,
-    [orderId, status, note, received_amount ?? null]
+    'INSERT INTO status_history (order_id, status, encrypted_data) VALUES ($1, $2, $3)',
+    [orderId, status, encrypted_data ?? null]
   );
 }
 
@@ -53,63 +52,83 @@ export async function findOrderWithHistory(
 }
 
 /** Create a pending order together with its first history entry */
-export function createOrder(tenantId: number, order: CreateOrderRequest): Promise<Order> {
+export function createOrder(tenantId: number, order: OrderContentsRequest): Promise<Order> {
   return withTransaction(async client => {
     const result = await client.query<Order>(
-      `INSERT INTO orders (tenant_id, customer_name, address, lat, lng, amount, eta, duration, note, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
+      `INSERT INTO orders (tenant_id, encrypted_data, status)
+       VALUES ($1, $2, 'pending')
        RETURNING *`,
-      [
-        tenantId,
-        order.customer_name ?? null,
-        order.address,
-        order.lat,
-        order.lng,
-        order.amount ?? null,
-        order.eta ?? null,
-        order.duration ?? null,
-        order.note ?? null,
-      ]
+      [tenantId, order.encrypted_data]
     );
     const created = result.rows[0];
-    await addHistory(client, created.id, { status: 'pending', note: 'Order created' });
+    await addHistory(client, created.id, { status: 'pending' });
     return created;
   });
 }
 
-/** Update the given fields; omitted or null fields keep their value */
+/** Assignments that clear the plaintext columns of an order */
+const CLEAR_PLAINTEXT = `customer_name = NULL, address = NULL, lat = NULL, lng = NULL,
+         amount = NULL, eta = NULL, duration = NULL, note = NULL`;
+
+/** Replace the contents of an order */
 export async function updateOrder(
   tenantId: number,
   id: string,
-  order: UpdateOrderRequest
+  order: OrderContentsRequest
 ): Promise<Order | null> {
   const result = await pool.query<Order>(
     `UPDATE orders
-     SET customer_name = COALESCE($1, customer_name),
-         address = COALESCE($2, address),
-         lat = COALESCE($3, lat),
-         lng = COALESCE($4, lng),
-         amount = COALESCE($5, amount),
-         eta = COALESCE($6, eta),
-         duration = COALESCE($7, duration),
-         note = COALESCE($8, note),
-         updated_at = NOW()
-     WHERE id = $9 AND tenant_id = $10
+     SET encrypted_data = $1, ${CLEAR_PLAINTEXT}, updated_at = NOW()
+     WHERE id = $2 AND tenant_id = $3
      RETURNING *`,
-    [
-      order.customer_name,
-      order.address,
-      order.lat,
-      order.lng,
-      order.amount,
-      order.eta,
-      order.duration,
-      order.note,
-      id,
-      tenantId,
-    ]
+    [order.encrypted_data, id, tenantId]
   );
   return result.rows[0] ?? null;
+}
+
+/** IDs of the tenant's orders that still have plaintext, in the order or in its history */
+export async function findPlaintextOrderIds(tenantId: number): Promise<number[]> {
+  const result = await pool.query<{ id: number }>(
+    `SELECT id FROM orders o
+     WHERE tenant_id = $1
+       AND (encrypted_data IS NULL OR EXISTS (
+         SELECT 1 FROM status_history h
+         WHERE h.order_id = o.id AND num_nonnulls(h.note, h.received_amount) > 0
+       ))
+     ORDER BY id`,
+    [tenantId]
+  );
+  return result.rows.map(row => row.id);
+}
+
+/**
+ * Replace the plaintext of an old order and its history with encrypted data.
+ * Contents that are already encrypted are kept, so it is safe to run twice.
+ */
+export function encryptOrder(
+  tenantId: number,
+  id: string,
+  { encrypted_data, history }: EncryptOrderRequest
+): Promise<boolean> {
+  return withTransaction(async client => {
+    const result = await client.query(
+      `UPDATE orders
+       SET encrypted_data = COALESCE(encrypted_data, $1), ${CLEAR_PLAINTEXT}
+       WHERE id = $2 AND tenant_id = $3`,
+      [encrypted_data, id, tenantId]
+    );
+    if (result.rowCount === 0) return false;
+
+    for (const entry of history) {
+      await client.query(
+        `UPDATE status_history
+         SET encrypted_data = $1, note = NULL, received_amount = NULL
+         WHERE id = $2 AND order_id = $3 AND encrypted_data IS NULL`,
+        [entry.encrypted_data, entry.id, id]
+      );
+    }
+    return true;
+  });
 }
 
 /** Change the status and record it in the history */
@@ -128,10 +147,7 @@ export function updateOrderStatus(
     if (result.rows.length === 0) return null;
 
     const updated = result.rows[0];
-    await addHistory(client, updated.id, {
-      ...change,
-      note: change.note || `Status changed to ${change.status}`,
-    });
+    await addHistory(client, updated.id, change);
     return updated;
   });
 }

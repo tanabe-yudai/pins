@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import type { Pool } from 'pg';
 import { TestClient } from './helpers/client';
+import { fakeEncrypted, registerKey } from './helpers/encryption';
 import { setupApp } from './helpers/setup';
 
-const ORDER = { address: '東京都渋谷区神南1-1-1', lat: 35.6627, lng: 139.6981, amount: 1500 };
+const ORDER = { encrypted_data: fakeEncrypted('order') };
 
 describe('tenant isolation', () => {
   const ctx = setupApp();
@@ -17,6 +18,7 @@ describe('tenant isolation', () => {
   // The client belongs to the default tenant; the other order belongs to a second one
   before(async () => {
     client = await ctx.login();
+    await registerKey(client);
     pool = (await import('../src/config/database')).default;
     orders = await import('../src/repositories/orders');
     const { rows } = await pool.query(
@@ -50,7 +52,8 @@ describe('tenant isolation', () => {
     const original = await orders.findOrderWithHistory(otherTenantId, String(otherOrderId));
     const requests: [string, string, object?][] = [
       ['GET', `/orders/${otherOrderId}`],
-      ['PUT', `/orders/${otherOrderId}`, { amount: 1 }],
+      ['PUT', `/orders/${otherOrderId}`, { encrypted_data: fakeEncrypted('changed') }],
+      ['PUT', `/orders/${otherOrderId}/encryption`, { ...ORDER, history: [] }],
       ['PATCH', `/orders/${otherOrderId}/status`, { status: 'delivered' }],
       ['DELETE', `/orders/${otherOrderId}`],
     ];

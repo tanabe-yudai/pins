@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { AppError } from '../middleware/errorHandler';
-import { requireTenantId } from '../middleware/tenant';
-import { validateOrder, validateStatus, validateId } from '../middleware/validators';
+import { requireTenant, storeKeyMiddleware } from '../middleware/tenant';
+import {
+  validateEncryptedOrder,
+  validateEncryption,
+  validateId,
+  validateStatus,
+} from '../middleware/validators';
 import * as orders from '../repositories/orders';
 import { asyncHandler } from '../utils/asyncHandler';
 
@@ -19,7 +24,7 @@ function orNotFound<T>(value: T | null): T {
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    res.json(await orders.findAllOrders(requireTenantId(req)));
+    res.json(await orders.findAllOrders(requireTenant(req).id));
   })
 );
 
@@ -28,16 +33,17 @@ router.get(
   '/:id',
   validateId,
   asyncHandler(async (req, res) => {
-    res.json(orNotFound(await orders.findOrderWithHistory(requireTenantId(req), req.params.id)));
+    res.json(orNotFound(await orders.findOrderWithHistory(requireTenant(req).id, req.params.id)));
   })
 );
 
 /** POST /orders - Create an order */
 router.post(
   '/',
-  validateOrder,
+  storeKeyMiddleware,
+  validateEncryptedOrder,
   asyncHandler(async (req, res) => {
-    res.status(201).json(await orders.createOrder(requireTenantId(req), req.body));
+    res.status(201).json(await orders.createOrder(requireTenant(req).id, req.body));
   })
 );
 
@@ -45,20 +51,38 @@ router.post(
 router.patch(
   '/:id/status',
   validateId,
+  storeKeyMiddleware,
   validateStatus,
   asyncHandler(async (req, res) => {
     res.json(
-      orNotFound(await orders.updateOrderStatus(requireTenantId(req), req.params.id, req.body))
+      orNotFound(await orders.updateOrderStatus(requireTenant(req).id, req.params.id, req.body))
     );
   })
 );
 
-/** PUT /orders/:id - Update order fields */
+/** PUT /orders/:id - Replace the order contents */
 router.put(
   '/:id',
   validateId,
+  storeKeyMiddleware,
+  validateEncryptedOrder,
   asyncHandler(async (req, res) => {
-    res.json(orNotFound(await orders.updateOrder(requireTenantId(req), req.params.id, req.body)));
+    res.json(orNotFound(await orders.updateOrder(requireTenant(req).id, req.params.id, req.body)));
+  })
+);
+
+/** PUT /orders/:id/encryption - Encrypt an order that was created before encryption */
+router.put(
+  '/:id/encryption',
+  validateId,
+  storeKeyMiddleware,
+  validateEncryption,
+  asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    if (!(await orders.encryptOrder(requireTenant(req).id, id, req.body))) {
+      throw new AppError('案件が見つかりません', 404);
+    }
+    res.json({ id: parseInt(id, 10) });
   })
 );
 
@@ -68,7 +92,7 @@ router.delete(
   validateId,
   asyncHandler(async (req, res) => {
     const { id } = req.params;
-    if (!(await orders.deleteOrder(requireTenantId(req), id))) {
+    if (!(await orders.deleteOrder(requireTenant(req).id, id))) {
       throw new AppError('案件が見つかりません', 404);
     }
     res.json({ message: '案件を削除しました', id: parseInt(id, 10) });
