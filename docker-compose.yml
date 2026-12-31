@@ -2,11 +2,11 @@
 services:
   db:
     image: postgres:15-alpine
-    container_name: pindeli-db
+    container_name: pins-db
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-      POSTGRES_DB: ${DB_NAME:-pindeli}
+      POSTGRES_DB: ${DB_NAME:-pins}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./api/db/accounts.sql:/docker-entrypoint-initdb.d/01-accounts.sql
@@ -22,7 +22,7 @@ services:
   # Login server with test users (dev/dex.yaml), so that no Google account is needed
   idp:
     image: dexidp/dex:v2.46.1
-    container_name: pindeli-idp
+    container_name: pins-idp
     command: dex serve /etc/dex/dex.yaml
     volumes:
       - ./dev/dex.yaml:/etc/dex/dex.yaml:ro
@@ -32,7 +32,7 @@ services:
 
   api:
     image: node:18-alpine
-    container_name: pindeli-api
+    container_name: pins-api
     working_dir: /app
     env_file:
       - path: .env
@@ -42,12 +42,12 @@ services:
       DB_PORT: 5432
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
-      DB_NAME: ${DB_NAME:-pindeli}
+      DB_NAME: ${DB_NAME:-pins}
       PORT: 3001
       OIDC_ENABLED: "true"
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-http://localhost:5556/dex}
-      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-pindeli-dev}
-      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-pindeli-dev-secret}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-pins-dev}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-pins-dev-secret}
       OIDC_CALLBACK_URL: ${OIDC_CALLBACK_URL:-http://localhost:3000/api/auth/oidc/callback}
       OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-開発用アカウント}
       ADMIN_EMAILS: ${ADMIN_EMAILS-owner@example.com}
@@ -64,7 +64,7 @@ services:
 
   web:
     image: node:18-alpine
-    container_name: pindeli-web
+    container_name: pins-web
     working_dir: /app
     env_file:
       - path: .env

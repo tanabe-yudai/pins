@@ -1,7 +1,7 @@
 {
-  "name": "pin-deli-api",
+  "name": "pins-api",
   "version": "1.0.0",
-  "description": "Pin-Deli API Backend",
+  "description": "Pins API Backend",
   "main": "dist/server.js",
   "scripts": {
     "start": "node dist/server.js",

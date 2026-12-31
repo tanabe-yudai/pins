@@ -74,7 +74,7 @@ export async function deriveStoreKey(code: string): Promise<StoreKey> {
     name: 'HKDF',
     hash: 'SHA-256',
     salt: new Uint8Array(),
-    info: encoder.encode(`pin-deli/${VERSION}/${info}`),
+    info: encoder.encode(`pins/${VERSION}/${info}`),
   });
 
   const key = await crypto.subtle.deriveKey(
@@ -89,7 +89,7 @@ export async function deriveStoreKey(code: string): Promise<StoreKey> {
 }
 
 function gcm(iv: Uint8Array<ArrayBuffer>, type: RecordType): AesGcmParams {
-  const additionalData = new TextEncoder().encode(`pin-deli/${VERSION}/${type}`);
+  const additionalData = new TextEncoder().encode(`pins/${VERSION}/${type}`);
   return { name: 'AES-GCM', iv, additionalData };
 }
 

@@ -1,7 +1,7 @@
 {
-  "name": "pin-deli-web",
+  "name": "pins-web",
   "version": "1.0.0",
-  "description": "Pin-Deli Web Frontend",
+  "description": "Pins Web Frontend",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -15,6 +15,7 @@ import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
 import { loadListedPins } from '../lib/pins';
+import { icon } from '../lib/icons';
 import { initPage } from '../lib/page';
 import { setSanitizedContent } from '../lib/sanitize';
 import { getUseCase } from '../lib/useCase';
@@ -100,7 +101,7 @@ async function handleGetCurrentLocation(): Promise<void> {
     currentLocationMarker = map.addMarker({
       position,
       title: '現在地',
-      dot: { color: '#4285F4', radius: 8, opacity: 1 },
+      dot: { color: '#2563eb', radius: 8, opacity: 1 },
     });
 
     toast.success('現在地を取得しました');
@@ -204,19 +205,8 @@ async function init(): Promise<void> {
 
     // Add current location button
     const locationButton = document.createElement('button');
-    locationButton.textContent = '📍 現在地';
+    locationButton.innerHTML = `${icon('locate')}現在地`;
     locationButton.className = 'btn-current-location';
-    locationButton.style.cssText = `
-      background-color: white;
-      border: 2px solid #ccc;
-      border-radius: 4px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-      cursor: pointer;
-      margin: 10px;
-      padding: 10px;
-      font-size: 14px;
-      font-weight: bold;
-    `;
     locationButton.addEventListener('click', handleGetCurrentLocation);
 
     // Add button to map

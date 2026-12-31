@@ -8,8 +8,9 @@ import { toast } from '../../lib/toast';
 import { getElementById, formatCurrency, formatDate, showEmptyState } from '../../lib/utils';
 import { APP_LABELS, AUTO_REFRESH_INTERVAL } from '../../lib/config';
 import { setSanitizedContent } from '../../lib/sanitize';
+import { icon, type IconName } from '../../lib/icons';
 import { initPage } from '../../lib/page';
-import { getUseCase } from '../../lib/useCase';
+import { getUseCase, statusBadge } from '../../lib/useCase';
 import {
   compareOrders,
   STATUSES,
@@ -21,10 +22,12 @@ import {
 } from '.';
 
 /** Button that moves an order to its next status */
-const NEXT_ACTIONS: Partial<Record<string, { status: OrderStatus; label: string }>> = {
-  pending: { status: 'delivering', label: '🚚 配達開始' },
-  delivering: { status: 'delivered', label: '✅ 出前済' },
-  delivered: { status: 'completed', label: '🍽️ 下げ膳済' },
+const NEXT_ACTIONS: Partial<
+  Record<string, { status: OrderStatus; label: string; icon: IconName }>
+> = {
+  pending: { status: 'delivering', label: '配達開始', icon: 'truck' },
+  delivering: { status: 'delivered', label: '出前済', icon: 'check' },
+  delivered: { status: 'completed', label: '下げ膳済', icon: 'dishes' },
 };
 
 // State
@@ -60,35 +63,36 @@ function displayOrders(): void {
       const nextAction = NEXT_ACTIONS[order.status];
       return `
       <div class="delivery-card" data-order-id="${order.id}">
-        <div class="order-header">
-          <span class="order-id">#${order.id}</span>
-          <span class="status-badge ${order.status}">${STATUSES[order.status as OrderStatus].label}</span>
+        <div class="delivery-place">
+          <div class="order-header">
+            <span class="order-id">#${order.id}</span>
+            ${statusBadge(order.status)}
+          </div>
+          ${order.customer_name ? `<div class="order-name">${order.customer_name}</div>` : ''}
+          <div class="order-address">${order.address}</div>
+          ${order.note ? `<div class="order-note">${icon('note')}<span>${order.note}</span></div>` : ''}
         </div>
-        ${order.customer_name ? `<div class="delivery-customer-name">${order.customer_name}</div>` : ''}
-        <div class="order-address" style="margin: 0.5rem 0; font-size: 1.1rem;">
-          📍 ${order.address}
+        <div class="order-meta">
+          <span>${icon('clock')}${formatDate(order.eta)}</span>
+          <span>${icon('banknote')}${formatCurrency(order.amount)}</span>
         </div>
-        <div class="order-meta" style="margin-bottom: 0.5rem;">
-          <span>💰 ${formatCurrency(order.amount)}</span>
-          <span>🕐 ${formatDate(order.eta)}</span>
-        </div>
-        ${order.note ? `<div class="delivery-note">📝 ${order.note}</div>` : ''}
 
         ${
           order.status === 'delivering' && order.amount
             ? `
         <div class="change-calculator">
-          <div class="change-calculator-title">💴 お釣り計算</div>
+          <label for="received-${order.id}">受取金額</label>
           <div class="change-calculator-input">
-            <label style="min-width: 80px;">受取金額:</label>
             <input
               type="number"
+              inputmode="numeric"
+              id="received-${order.id}"
               class="received-amount-input"
               data-order-id="${order.id}"
               data-amount="${order.amount}"
               placeholder="受け取った金額"
             />
-            <span style="min-width: 30px; text-align: right;">円</span>
+            <span>円</span>
           </div>
           <div class="change-display" data-order-id="${order.id}"></div>
         </div>
@@ -97,10 +101,8 @@ function displayOrders(): void {
         }
 
         <div class="delivery-actions">
-          ${nextAction ? `<button class="btn-${nextAction.status}" data-action="${nextAction.status}">${nextAction.label}</button>` : ''}
-          <button class="btn-nav" data-action="navigate" data-address="${order.address}">
-            🗺️ ナビ起動
-          </button>
+          ${nextAction ? `<button class="btn-primary" data-action="${nextAction.status}">${icon(nextAction.icon)}${nextAction.label}</button>` : ''}
+          <button class="btn-secondary" data-action="navigate" data-address="${order.address}">${icon('navigation')}ナビ起動</button>
         </div>
       </div>
     `;
@@ -156,11 +158,11 @@ function handleReceivedAmountInput(event: Event): void {
   if (receivedAmount > 0) {
     const change = receivedAmount - amount;
     if (change >= 0) {
-      changeDisplay.textContent = `お釣り: ¥${change.toLocaleString()}`;
-      changeDisplay.style.color = '#27ae60';
+      changeDisplay.textContent = `お釣り ¥${change.toLocaleString()}`;
+      changeDisplay.className = 'change-display change-ok';
     } else {
-      changeDisplay.textContent = `不足: ¥${Math.abs(change).toLocaleString()}`;
-      changeDisplay.style.color = '#e74c3c';
+      changeDisplay.textContent = `不足 ¥${Math.abs(change).toLocaleString()}`;
+      changeDisplay.className = 'change-display change-short';
     }
   } else {
     changeDisplay.textContent = '';

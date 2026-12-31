@@ -42,7 +42,7 @@ async function search(address: string): Promise<NominatimResult[]> {
   try {
     const response = await axios.get<NominatimResult[]>(NOMINATIM_URL, {
       params: { q: address, format: 'json', limit: 1 },
-      headers: { 'User-Agent': 'PinDeli/1.0 (Delivery Tracking Application)' },
+      headers: { 'User-Agent': 'Pins/1.0 (Delivery Tracking Application)' },
     });
     return response.data ?? [];
   } catch (error) {

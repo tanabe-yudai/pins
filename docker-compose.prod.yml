@@ -34,7 +34,7 @@ services:
 
   db:
     image: postgres:15-alpine
-    container_name: pindeli-db
+    container_name: pins-db
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -54,7 +54,7 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
-    container_name: pindeli-api
+    container_name: pins-api
     environment:
       NODE_ENV: production
       DB_HOST: db
@@ -92,7 +92,7 @@ services:
         - VITE_GOOGLE_MAPS_API_KEY
         - VITE_SITE_TITLE
         - VITE_SITE_TITLE_ICON
-    container_name: pindeli-web
+    container_name: pins-web
     environment:
       VIRTUAL_HOST: ${DOMAIN}
       VIRTUAL_PATH: /

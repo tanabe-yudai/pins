@@ -5,29 +5,16 @@
     <title>ログイン</title>
     <link rel="stylesheet" href="/src/styles/login.css">
 </head>
-<body>
-    <nav class="navbar">
-        <div class="container">
-            <h1><a href="/" class="site-title" id="siteTitle"></a></h1>
-            <div class="nav-links">
-                <button class="theme-toggle" id="themeToggle" aria-label="テーマ切り替え">
-                    <span class="theme-icon"></span>
-                </button>
-            </div>
-        </div>
-    </nav>
+<body class="login-page">
+    <button class="btn-icon theme-toggle" id="themeToggle" aria-label="テーマ切り替え">
+        <span data-icon="sun"></span><span data-icon="moon"></span>
+    </button>
 
-    <div class="container">
-        <div class="auth-container card">
-            <div class="auth-header">
-                <h2>ログイン</h2>
-            </div>
-
-            <div id="errorMessage" class="error-message"></div>
-
-            <a href="/api/auth/oidc" class="btn-login" id="loginBtn">ログイン</a>
-        </div>
-    </div>
+    <main class="login-card">
+        <h1 class="site-title" id="siteTitle"></h1>
+        <div id="errorMessage" class="error-message" role="alert"></div>
+        <a href="/api/auth/oidc" class="btn-primary" id="loginBtn">ログイン</a>
+    </main>
 
     <script type="module" src="/src/pages/login.ts"></script>
 </body>

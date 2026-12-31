@@ -8,6 +8,7 @@
 import type { request } from './api';
 import type { User } from './auth';
 import { getRuntimeConfig } from './config';
+import type { IconName } from './icons';
 import type { toast } from './toast';
 import { googleMaps } from '../plugins/googleMaps';
 import { delivery } from '../plugins/delivery';
@@ -72,7 +73,7 @@ export interface UseCase<C extends object = object, H extends object = object> {
   id: string;
   /** For administrators, who choose the use case of the store */
   name: string;
-  /** In the order of the filter buttons. The CSS class of a badge is the key */
+  /** In the order of the filter buttons. The color is for the badges and the pins on the map */
   statuses: Record<string, { label: string; color: string }>;
   /** Words for the texts of the pages */
   words: {
@@ -88,7 +89,7 @@ export interface UseCase<C extends object = object, H extends object = object> {
   /** Titles in the browser tab */
   titles: { register: string; list: string; detail: string };
   /** Pages of its own, for the navbar */
-  links?: { href: string; label: string }[];
+  links?: { href: string; label: string; icon?: IconName }[];
   /** Inputs of the registration form, between the address and the note */
   form?: { html: string; reset(): void; read(): C };
   /** Form on the detail page that adds an entry to the history */

@@ -1,5 +1,5 @@
 /**
- * Pin-Deli API Type Definitions
+ * Pins API Type Definitions
  */
 
 // ========================================

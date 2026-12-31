@@ -34,7 +34,7 @@ export const AUTO_REFRESH_INTERVAL = 30000;
 /** Application text labels (from environment variables with fallbacks) */
 export const APP_LABELS = {
   // Site title
-  siteTitle: import.meta.env.VITE_SITE_TITLE || 'Pin-Deli',
+  siteTitle: import.meta.env.VITE_SITE_TITLE || 'Pins',
   siteTitleIcon: import.meta.env.VITE_SITE_TITLE_ICON || '📍',
 
   // Navigation
@@ -105,7 +105,14 @@ export const APP_LABELS = {
 export function initSiteTitle(pageTitle?: string): void {
   const siteTitleElement = document.getElementById('siteTitle');
   if (siteTitleElement) {
-    siteTitleElement.textContent = `${APP_LABELS.siteTitleIcon} ${APP_LABELS.siteTitle}`;
+    const { siteTitle, siteTitleIcon } = APP_LABELS;
+    const mark = document.createElement('span');
+    // The default icon is drawn, because emoji look different on every device
+    if (siteTitleIcon === '📍') mark.className = 'site-mark';
+    else mark.textContent = siteTitleIcon;
+    const name = document.createElement('span');
+    name.textContent = siteTitle;
+    siteTitleElement.replaceChildren(mark, name);
   }
 
   if (pageTitle) {

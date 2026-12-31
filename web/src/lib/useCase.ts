@@ -20,6 +20,12 @@ export function setUseCase(id: string): void {
   current = useCase;
 }
 
+/** Badge with the label and the color of a status, as HTML */
+export function statusBadge(status: string): string {
+  const { label, color } = getUseCase().statuses[status] ?? { label: status, color: 'gray' };
+  return `<span class="status-badge" style="--status-color: ${color}">${label}</span>`;
+}
+
 /** Options for a <select> of the use cases */
 export const createUseCaseOptions = (): HTMLOptionElement[] =>
   listUseCases().map(

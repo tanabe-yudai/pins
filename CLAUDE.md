@@ -13,7 +13,7 @@
 
 ## プロジェクト概要
 
-Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API（プラグインで差し替え可能）、住所→座標のAPIはOpenStreetMap Nominatimを使います。
+Pinsは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API（プラグインで差し替え可能）、住所→座標のAPIはOpenStreetMap Nominatimを使います。
 
 ## よく使うコマンド
 
@@ -30,7 +30,7 @@ docker compose logs -f
 docker compose exec api npm run seed
 
 # PostgreSQLに直接接続
-docker compose exec db psql -U postgres -d pindeli
+docker compose exec db psql -U postgres -d pins
 
 # 全サービス停止
 docker compose down
@@ -65,7 +65,7 @@ npm run type-check && npm run lint
 ## アーキテクチャ
 
 ```plain
-pin-deli/
+pins/
 ├── api/                    # Express.js REST API (ポート 3001)
 │   ├── src/
 │   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）
@@ -162,7 +162,7 @@ pin-deli/
 ```plain
 DB_USER=postgres
 DB_PASSWORD=postgres
-DB_NAME=pindeli
+DB_NAME=pins
 ```
 
 ## サービスポート
@@ -219,7 +219,7 @@ DB_NAME=pindeli
 3. 既存のDBには003以降のマイグレーションを番号順に適用する（新規のDBでは不要）
 
    ```bash
-   cat api/db/migrations/00[3-5]_*.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d pindeli
+   cat api/db/migrations/00[3-5]_*.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d pins
    ```
 
 4. APIを作り直す: `docker compose up -d api`

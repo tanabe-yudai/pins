@@ -1,5 +1,5 @@
 /**
- * Pin-Deli Web Type Definitions
+ * Pins Web Type Definitions
  */
 
 // ========================================

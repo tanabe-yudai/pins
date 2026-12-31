@@ -7,38 +7,36 @@
 <body>
     <!-- include: navbar.html -->
 
-    <div class="container">
-        <div class="layout">
-            <div class="form-section">
-                <h2 id="heading"></h2>
-                <form id="orderForm">
-                    <div class="form-group">
-                        <label for="customerName" id="personLabel"></label>
-                        <input type="text" id="customerName" maxlength="100" placeholder="例: 田中様">
-                    </div>
+    <main class="map-page">
+        <div class="panel panel-form">
+            <h2 id="heading"></h2>
+            <form id="orderForm">
+                <div class="form-group">
+                    <label for="customerName" id="personLabel"></label>
+                    <input type="text" id="customerName" maxlength="100" placeholder="例: 田中様">
+                </div>
 
-                    <div class="form-group">
-                        <label for="address">住所</label>
-                        <input type="text" id="address" maxlength="500" placeholder="例: 東京都渋谷区神南1-1-1" required>
-                        <small>地図をクリックすると住所に自動入力されます</small>
-                    </div>
+                <div class="form-group">
+                    <label for="address">住所</label>
+                    <input type="text" id="address" maxlength="500" placeholder="例: 東京都渋谷区神南1-1-1" required>
+                    <small>地図をクリックすると住所に自動入力されます</small>
+                </div>
 
-                    <div id="useCaseFields"></div>
+                <div id="useCaseFields"></div>
 
-                    <div class="form-group">
-                        <label for="note">備考</label>
-                        <textarea id="note" maxlength="1000" rows="3" placeholder="マンション1階"></textarea>
-                    </div>
+                <div class="form-group">
+                    <label for="note">備考</label>
+                    <textarea id="note" maxlength="1000" rows="3" placeholder="マンション1階"></textarea>
+                </div>
 
-                    <button type="submit" class="btn-primary">登録</button>
-                </form>
-            </div>
-
-            <div class="map-section">
-                <div id="map"></div>
-            </div>
+                <button type="submit" class="btn-primary">登録</button>
+            </form>
         </div>
-    </div>
+
+        <div class="map-section">
+            <div id="map"></div>
+        </div>
+    </main>
 
     <script type="module" src="/src/pages/index.ts"></script>
 </body>

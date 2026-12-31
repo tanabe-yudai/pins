@@ -8,6 +8,9 @@ import { env } from './env';
 
 const pool = new Pool(env.db);
 
+// Without a listener, an idle connection that the database closes would stop the API
+pool.on('error', error => console.error('Lost an idle database connection:', error.message));
+
 interface Scope {
   schema: string;
   /** Set inside withTransaction() */

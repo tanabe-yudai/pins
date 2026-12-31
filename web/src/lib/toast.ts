@@ -1,7 +1,15 @@
 /**
  * Toast notification system
  */
+import { icon, type IconName } from './icons';
 import type { ToastType } from '../types';
+
+const ICONS: Record<ToastType, IconName> = {
+  success: 'check',
+  error: 'alert',
+  warning: 'alert',
+  info: 'info',
+};
 
 /**
  * Toast notification manager
@@ -38,7 +46,7 @@ class ToastManager {
     // Create icon element
     const iconSpan = document.createElement('span');
     iconSpan.className = 'toast-icon';
-    iconSpan.textContent = this.getIcon(type);
+    iconSpan.innerHTML = icon(ICONS[type]);
 
     // Create message element
     const messageSpan = document.createElement('span');
@@ -48,7 +56,8 @@ class ToastManager {
     // Create close button
     const closeBtn = document.createElement('button');
     closeBtn.className = 'toast-close';
-    closeBtn.textContent = '×';
+    closeBtn.innerHTML = icon('close');
+    closeBtn.setAttribute('aria-label', '閉じる');
     closeBtn.addEventListener('click', () => this.dismiss(toast));
 
     // Assemble toast
@@ -72,24 +81,6 @@ class ToastManager {
     }
 
     return toast;
-  }
-
-  /**
-   * Get icon for toast type
-   */
-  private getIcon(type: ToastType): string {
-    switch (type) {
-      case 'success':
-        return '✓';
-      case 'error':
-        return '✕';
-      case 'warning':
-        return '⚠';
-      case 'info':
-        return 'ℹ';
-      default:
-        return 'ℹ';
-    }
   }
 
   /**

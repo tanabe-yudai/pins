@@ -18,7 +18,7 @@ RUN --mount=type=secret,id=VITE_API_KEY \
     --mount=type=secret,id=VITE_SITE_TITLE_ICON \
     VITE_API_KEY=$(cat /run/secrets/VITE_API_KEY 2>/dev/null || echo "") \
     VITE_GOOGLE_MAPS_API_KEY=$(cat /run/secrets/VITE_GOOGLE_MAPS_API_KEY 2>/dev/null || echo "") \
-    VITE_SITE_TITLE=$(cat /run/secrets/VITE_SITE_TITLE 2>/dev/null || echo "Pin-Deli") \
+    VITE_SITE_TITLE=$(cat /run/secrets/VITE_SITE_TITLE 2>/dev/null || echo "Pins") \
     VITE_SITE_TITLE_ICON=$(cat /run/secrets/VITE_SITE_TITLE_ICON 2>/dev/null || echo "📍") \
     npm run build
 

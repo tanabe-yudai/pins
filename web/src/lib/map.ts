@@ -4,7 +4,7 @@
 import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from './config';
 import { plugins, type MapMarker, type MapProvider, type MapView } from './plugin';
 import { setSanitizedContent } from './sanitize';
-import { getUseCase } from './useCase';
+import { getUseCase, statusBadge } from './useCase';
 import type {
   Coordinate,
   ListedPin,
@@ -47,7 +47,7 @@ export function createPinMarker(
   return map.addMarker({
     position: { lat: pin.lat, lng: pin.lng },
     title: `#${pin.id} - ${pin.address}`,
-    dot: { color: getUseCase().statuses[pin.status]?.color ?? '#3498db', radius, opacity: 0.8 },
+    dot: { color: getUseCase().statuses[pin.status]?.color ?? 'gray', radius, opacity: 1 },
   });
 }
 
@@ -56,28 +56,14 @@ export function createPinMarker(
  */
 export function createPinPopup(pin: ListedPin, options: PinPopupOptions = {}): HTMLElement {
   const useCase = getUseCase();
-  const status = useCase.statuses[pin.status]?.label ?? pin.status;
-
-  let html = `
-    <div style="padding: 16px !important; min-width: 240px; font-size: 16px; line-height: 2; background-color: #f0f0f0 !important; color: #000000 !important; font-family: sans-serif;">
-      <div style="font-size: 20px; font-weight: 800; margin-bottom: 12px; color: #000000 !important; text-shadow: 0 0 1px #fff;">#${pin.id}</div>
-      ${pin.customer_name ? `<div style="font-size: 18px; font-weight: 700; margin-bottom: 8px; color: #111111 !important; text-shadow: 0 0 1px #fff;">${pin.customer_name}</div>` : ''}
-      <div style="margin-bottom: 8px; color: #000000 !important; font-weight: 600; font-size: 15px;">${pin.address}</div>
-      <div style="margin-bottom: 8px; font-size: 15px;"><strong style="color: #000000 !important;">ステータス:</strong> <span style="color: #0066cc !important; font-weight: 700;">${status}</span></div>
-  `;
-
-  html += useCase.popupHtml(pin);
-
-  if (options.onDetailClick) {
-    html += `
-      <button class="popup-detail-btn"
-        style="margin-top: 12px; padding: 10px 16px; background: #0066cc !important; color: #ffffff !important; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 700; width: 100%;">
-        詳細を見る
-      </button>
-    `;
-  }
-
-  html += '</div>';
+  const html = `
+    <div class="pin-popup">
+      <div class="order-header"><span class="order-id">#${pin.id}</span>${statusBadge(pin.status)}</div>
+      ${pin.customer_name ? `<div class="order-name">${pin.customer_name}</div>` : ''}
+      <div class="order-address">${pin.address}</div>
+      ${useCase.popupHtml(pin)}
+      ${options.onDetailClick ? '<button class="btn-primary popup-detail-btn">詳細を見る</button>' : ''}
+    </div>`;
 
   const content = document.createElement('div');
   setSanitizedContent(content, html);
@@ -92,6 +78,7 @@ export function createPinPopup(pin: ListedPin, options: PinPopupOptions = {}): H
  */
 export function createTextPopup(text: string): HTMLElement {
   const content = document.createElement('div');
+  content.className = 'pin-popup';
   content.textContent = text;
   return content;
 }
