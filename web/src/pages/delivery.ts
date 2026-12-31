@@ -1,18 +1,28 @@
 /**
  * Delivery page (delivery.html)
- * Requires authentication (driver role or higher)
+ * Requires authentication
  */
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
-import { getElementById, openNavigation, formatCurrency, formatDate } from '../lib/utils';
-import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
+import { sortOrders } from '../lib/orders';
+import {
+  getElementById,
+  openNavigation,
+  formatCurrency,
+  formatDate,
+  showEmptyState,
+} from '../lib/utils';
+import { APP_LABELS, STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
-import { initTheme, toggleTheme } from '../lib/theme';
-import { initSiteTitle, APP_LABELS } from '../lib/config';
-import { initIcons } from '../lib/icons';
-import { requireAuth } from '../lib/authGuard';
-import { auth } from '../lib/auth';
+import { initPage } from '../lib/page';
 import type { Order, OrderStatus } from '../types';
+
+/** Button that moves an order to its next status */
+const NEXT_ACTIONS: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>> = {
+  pending: { status: 'delivering', label: '🚚 配達開始' },
+  delivering: { status: 'delivered', label: '✅ 出前済' },
+  delivered: { status: 'completed', label: '🍽️ 下げ膳済' },
+};
 
 // State
 let orders: Order[] = [];
@@ -31,50 +41,21 @@ async function loadOrders(): Promise<void> {
 }
 
 /**
- * Status priority for sorting (lower number = higher priority)
- */
-const STATUS_PRIORITY: Record<OrderStatus, number> = {
-  pending: 1,
-  delivering: 2,
-  delivered: 3,
-  completed: 4,
-};
-
-/**
  * Display orders list
  */
 function displayOrders(): void {
-  const activeOrders = orders
-    .filter(
-      order =>
-        order.status === 'pending' || order.status === 'delivering' || order.status === 'delivered'
-    )
-    .sort((a, b) => {
-      // First, sort by status priority
-      const statusDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
-      if (statusDiff !== 0) return statusDiff;
-
-      // If same status, sort by ETA (earlier first)
-      if (!a.eta && !b.eta) return 0;
-      if (!a.eta) return 1;
-      if (!b.eta) return -1;
-      return new Date(a.eta).getTime() - new Date(b.eta).getTime();
-    });
-
+  const activeOrders = sortOrders(orders.filter(order => order.status !== 'completed'));
   const deliveryList = getElementById('deliveryList');
 
   if (activeOrders.length === 0) {
-    deliveryList.textContent = '';
-    const emptyDiv = document.createElement('div');
-    emptyDiv.className = 'empty-state';
-    emptyDiv.textContent = '配達案件がありません';
-    deliveryList.appendChild(emptyDiv);
+    showEmptyState(deliveryList, '配達案件がありません');
     return;
   }
 
   const html = activeOrders
-    .map(
-      order => `
+    .map(order => {
+      const nextAction = NEXT_ACTIONS[order.status];
+      return `
       <div class="delivery-card" data-order-id="${order.id}">
         <div class="order-header">
           <span class="order-id">#${order.id}</span>
@@ -113,40 +94,14 @@ function displayOrders(): void {
         }
 
         <div class="delivery-actions">
-          ${
-            order.status === 'pending'
-              ? `
-            <button class="btn-delivering" data-action="delivering">
-              🚚 配達開始
-            </button>
-          `
-              : ''
-          }
-          ${
-            order.status === 'delivering'
-              ? `
-            <button class="btn-delivered" data-action="delivered">
-              ✅ 出前済
-            </button>
-          `
-              : ''
-          }
-          ${
-            order.status === 'delivered'
-              ? `
-            <button class="btn-completed" data-action="completed">
-              🍽️ 下げ膳済
-            </button>
-          `
-              : ''
-          }
+          ${nextAction ? `<button class="btn-${nextAction.status}" data-action="${nextAction.status}">${nextAction.label}</button>` : ''}
           <button class="btn-nav" data-action="navigate" data-address="${order.address}">
             🗺️ ナビ起動
           </button>
         </div>
       </div>
-    `
-    )
+    `;
+    })
     .join('');
 
   setSanitizedContent(deliveryList, html);
@@ -224,7 +179,11 @@ async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<vo
     );
     const receivedAmount = receivedAmountInput ? parseInt(receivedAmountInput.value) || null : null;
 
-    await api.updateOrderStatus(orderId, newStatus, undefined, receivedAmount);
+    await api.updateOrderStatus(orderId, {
+      status: newStatus,
+      note: null,
+      received_amount: receivedAmount,
+    });
     toast.success('ステータスを更新しました');
     loadOrders();
   } catch (error) {
@@ -237,42 +196,13 @@ async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<vo
  * Initialize page
  */
 async function init(): Promise<void> {
-  await requireAuth();
-
-  // Initialize theme
-  initTheme();
-  initSiteTitle(APP_LABELS.pageDeliveryUpdate);
-
-  // Theme toggle button
-  const themeToggle = getElementById('themeToggle');
-  if (themeToggle) {
-    themeToggle.addEventListener('click', toggleTheme);
-  }
-
-  // Display current user
-  const user = auth.getUser();
-  const userDisplay = document.getElementById('userDisplay');
-  if (userDisplay && user) {
-    userDisplay.textContent = user.name || user.email;
-  }
-
-  // Logout button
-  const logoutBtn = document.getElementById('logoutBtn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
-      await auth.logout();
-      window.location.href = '/login.html';
-    });
-  }
+  await initPage(APP_LABELS.pageDeliveryUpdate);
 
   // Initial load
   loadOrders();
 
   // Auto-refresh
   setInterval(loadOrders, AUTO_REFRESH_INTERVAL);
-
-  // Initialize Lucide icons
-  initIcons();
 }
 
 // Initialize when DOM is ready

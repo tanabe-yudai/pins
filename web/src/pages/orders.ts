@@ -4,16 +4,12 @@
 import { initMap, createOrderMarker, createOrderInfoWindow, fitMapBounds } from '../lib/googleMap';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
-import { getElementById } from '../lib/utils';
-import { formatCurrency, formatDate } from '../lib/utils';
-import { STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
+import { getElementById, formatCurrency, formatDate, showEmptyState } from '../lib/utils';
+import { confirmAndDeleteOrder, sortOrders } from '../lib/orders';
+import { APP_LABELS, STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
-import { initTheme, toggleTheme } from '../lib/theme';
-import { initSiteTitle, APP_LABELS } from '../lib/config';
-import { initIcons } from '../lib/icons';
-import { requireAuth } from '../lib/authGuard';
-import { auth } from '../lib/auth';
-import type { Order, OrderStatus } from '../types';
+import { initPage } from '../lib/page';
+import type { Order } from '../types';
 
 // State
 let map: google.maps.Map;
@@ -36,34 +32,12 @@ async function loadOrders(): Promise<void> {
 }
 
 /**
- * Status priority for sorting (lower number = higher priority)
- */
-const STATUS_PRIORITY: Record<OrderStatus, number> = {
-  pending: 1,
-  delivering: 2,
-  delivered: 3,
-  completed: 4,
-};
-
-/**
- * Filter orders by current filter
+ * Orders that match the current filter, in display order
  */
 function getFilteredOrders(): Order[] {
-  const filtered =
-    currentFilter === 'all' ? allOrders : allOrders.filter(order => order.status === currentFilter);
-
-  // Sort by status priority, then by ETA
-  return filtered.sort((a, b) => {
-    // First, sort by status priority
-    const statusDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
-    if (statusDiff !== 0) return statusDiff;
-
-    // If same status, sort by ETA (earlier first)
-    if (!a.eta && !b.eta) return 0;
-    if (!a.eta) return 1;
-    if (!b.eta) return -1;
-    return new Date(a.eta).getTime() - new Date(b.eta).getTime();
-  });
+  return sortOrders(
+    currentFilter === 'all' ? allOrders : allOrders.filter(order => order.status === currentFilter)
+  );
 }
 
 /**
@@ -74,11 +48,7 @@ function displayOrders(): void {
   const ordersList = getElementById('ordersList');
 
   if (filteredOrders.length === 0) {
-    ordersList.textContent = '';
-    const emptyDiv = document.createElement('div');
-    emptyDiv.className = 'empty-state';
-    emptyDiv.textContent = '案件がありません';
-    ordersList.appendChild(emptyDiv);
+    showEmptyState(ordersList, '案件がありません');
     return;
   }
 
@@ -126,8 +96,8 @@ function displayOrders(): void {
     button.addEventListener('click', async e => {
       e.stopPropagation();
       const orderId = button.getAttribute('data-delete');
-      if (orderId) {
-        await handleDeleteOrder(orderId);
+      if (orderId && (await confirmAndDeleteOrder(orderId))) {
+        await loadOrders();
       }
     });
   });
@@ -148,24 +118,13 @@ function displayMap(): void {
     const marker = createOrderMarker(order, map);
 
     const infoWindow = new google.maps.InfoWindow({
-      content: createOrderInfoWindow(order, { showDetailButton: true }),
+      content: createOrderInfoWindow(order, {
+        onDetailClick: () => goToDetail(String(order.id)),
+      }),
     });
 
     marker.addListener('click', () => {
       infoWindow.open(map, marker);
-
-      // Add event listener to detail button in info window
-      setTimeout(() => {
-        const detailBtn = document.querySelector('.popup-detail-btn');
-        if (detailBtn) {
-          detailBtn.addEventListener('click', () => {
-            const orderId = detailBtn.getAttribute('data-order-id');
-            if (orderId) {
-              goToDetail(orderId);
-            }
-          });
-        }
-      }, 100);
     });
 
     markers.push(marker);
@@ -201,51 +160,10 @@ function goToDetail(orderId: string): void {
 }
 
 /**
- * Handle order deletion
- */
-async function handleDeleteOrder(orderId: string): Promise<void> {
-  if (!confirm('この案件を削除してもよろしいですか？')) {
-    return;
-  }
-
-  try {
-    await api.deleteOrder(orderId);
-    toast.success('案件を削除しました');
-    await loadOrders();
-  } catch (error) {
-    console.error('Error deleting order:', error);
-    toast.error('案件の削除に失敗しました');
-  }
-}
-
-/**
  * Initialize page
  */
 async function init(): Promise<void> {
-  // Initialize theme
-  initTheme();
-  initSiteTitle(APP_LABELS.pageOrderList);
-
-  const user = await requireAuth();
-  const userDisplay = document.getElementById('userDisplay');
-  if (userDisplay && user) {
-    userDisplay.textContent = user.name || user.email;
-  }
-
-  // Logout button
-  const logoutBtn = document.getElementById('logoutBtn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
-      await auth.logout();
-      window.location.href = '/login.html';
-    });
-  }
-
-  // Theme toggle button
-  const themeToggle = getElementById('themeToggle');
-  if (themeToggle) {
-    themeToggle.addEventListener('click', toggleTheme);
-  }
+  await initPage(APP_LABELS.pageOrderList);
 
   try {
     // Initialize map
@@ -270,9 +188,6 @@ async function init(): Promise<void> {
     console.error('Error initializing page:', error);
     toast.error('ページの初期化に失敗しました');
   }
-
-  // Initialize Lucide icons
-  initIcons();
 }
 
 // Initialize when DOM is ready

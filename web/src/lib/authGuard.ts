@@ -4,9 +4,8 @@
  */
 import { auth, User } from './auth';
 
-export interface AuthGuardOptions {
-  redirectTo?: string;
-}
+const LOGIN_PAGE = '/login.html';
+const REDIRECT_KEY = 'redirectAfterLogin';
 
 /**
  * Show loading state during authentication check
@@ -14,22 +13,19 @@ export interface AuthGuardOptions {
 function showAuthLoading(): void {
   document.body.classList.add('auth-checking');
 
-  // Add loading overlay if not exists
-  if (!document.querySelector('.auth-loading')) {
-    const overlay = document.createElement('div');
-    overlay.className = 'auth-loading';
+  const overlay = document.createElement('div');
+  overlay.className = 'auth-loading';
 
-    const spinner = document.createElement('div');
-    spinner.className = 'spinner';
-    overlay.appendChild(spinner);
+  const spinner = document.createElement('div');
+  spinner.className = 'spinner';
+  overlay.appendChild(spinner);
 
-    const text = document.createElement('div');
-    text.className = 'auth-loading-text';
-    text.textContent = '認証確認中...';
-    overlay.appendChild(text);
+  const text = document.createElement('div');
+  text.className = 'auth-loading-text';
+  text.textContent = '認証確認中...';
+  overlay.appendChild(text);
 
-    document.body.appendChild(overlay);
-  }
+  document.body.appendChild(overlay);
 }
 
 /**
@@ -37,75 +33,40 @@ function showAuthLoading(): void {
  */
 function hideAuthLoading(): void {
   document.body.classList.remove('auth-checking');
-  const overlay = document.querySelector('.auth-loading');
-  if (overlay) {
-    overlay.remove();
-  }
+  document.querySelector('.auth-loading')?.remove();
+}
+
+/**
+ * Go to the login page, and come back to the current page after login
+ */
+export function redirectToLogin(): void {
+  sessionStorage.setItem(REDIRECT_KEY, window.location.href);
+  window.location.href = LOGIN_PAGE;
+}
+
+/**
+ * Go to the page that was open before login, or to the top page
+ */
+export function redirectAfterLogin(): void {
+  const url = sessionStorage.getItem(REDIRECT_KEY) || '/';
+  sessionStorage.removeItem(REDIRECT_KEY);
+  window.location.href = url;
 }
 
 /**
  * Require authentication for the current page
- * Redirects to login if not authenticated
- * @returns The authenticated user or throws
+ * @returns The authenticated user; rejects after redirecting to login if there is none
  */
-export async function requireAuth(options: AuthGuardOptions = {}): Promise<User> {
-  const { redirectTo = '/login.html' } = options;
-
-  // Show loading immediately
+export async function requireAuth(): Promise<User> {
   showAuthLoading();
 
-  try {
-    await auth.initialize();
-    const state = auth.getState();
-
-    if (!state.isAuthenticated || !state.user) {
-      // Save current URL for redirect after login
-      sessionStorage.setItem('redirectAfterLogin', window.location.href);
-      window.location.href = redirectTo;
-      // Keep loading state during redirect
-      throw new Error('Redirect to login');
-    }
-
-    // Auth successful, hide loading
-    hideAuthLoading();
-    return state.user;
-  } catch (error) {
-    // Don't hide loading on redirect (prevents flash)
-    if ((error as Error).message !== 'Redirect to login') {
-      hideAuthLoading();
-    }
-    throw error;
+  const user = await auth.loadUser();
+  if (!user) {
+    // Keep loading state during redirect (prevents flash)
+    redirectToLogin();
+    throw new Error('Redirect to login');
   }
-}
 
-/**
- * Check if user is authenticated without redirecting
- */
-export async function checkAuth(): Promise<User | null> {
-  await auth.initialize();
-  const state = auth.getState();
-  return state.isAuthenticated ? state.user : null;
-}
-
-/**
- * Get the redirect URL saved before login
- */
-export function getRedirectAfterLogin(): string {
-  return sessionStorage.getItem('redirectAfterLogin') || '/';
-}
-
-/**
- * Clear the redirect URL after using it
- */
-export function clearRedirectAfterLogin(): void {
-  sessionStorage.removeItem('redirectAfterLogin');
-}
-
-/**
- * Redirect to saved URL or default after login
- */
-export function redirectAfterLogin(defaultUrl: string = '/'): void {
-  const redirectUrl = getRedirectAfterLogin();
-  clearRedirectAfterLogin();
-  window.location.href = redirectUrl || defaultUrl;
+  hideAuthLoading();
+  return user;
 }

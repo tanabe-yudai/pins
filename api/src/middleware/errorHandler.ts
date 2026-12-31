@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { env } from '../config/env';
 
 /**
  * Custom error class for API errors
@@ -32,8 +33,8 @@ export function notFoundHandler(req: Request, _res: Response, next: NextFunction
  * Express error handlers must have 4 parameters
  */
 export function errorHandler(
-  err: Error & { statusCode?: number; isOperational?: boolean },
-  req: Request,
+  err: Error & Partial<AppError>,
+  _req: Request,
   res: Response,
   _next: NextFunction
 ): void {
@@ -41,7 +42,7 @@ export function errorHandler(
   const message = err.message || 'Internal Server Error';
 
   // Log error for debugging (only in development)
-  if (process.env.NODE_ENV !== 'production') {
+  if (!env.isProduction) {
     console.error('Error:', {
       message: err.message,
       stack: err.stack,
@@ -54,7 +55,7 @@ export function errorHandler(
 
   res.status(statusCode).json({
     error: message,
-    ...((err as AppError).code && { code: (err as AppError).code }),
-    ...(process.env.NODE_ENV !== 'production' && { stack: err.stack }),
+    ...(err.code && { code: err.code }),
+    ...(!env.isProduction && { stack: err.stack }),
   });
 }

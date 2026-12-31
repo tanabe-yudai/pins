@@ -63,13 +63,6 @@ export interface UpdateStatusRequest {
   received_amount?: number | null;
 }
 
-/** Geocoding result */
-export interface GeocodeResult {
-  lat: number;
-  lng: number;
-  displayName: string;
-}
-
 /** API error response */
 export interface ApiError {
   error: string;
@@ -78,15 +71,6 @@ export interface ApiError {
 // ========================================
 // App Configuration Types
 // ========================================
-
-/** Application configuration */
-export interface AppConfig {
-  API_BASE_URL: string;
-  API_KEY: string | null;
-  DEFAULT_MAP_CENTER: Coordinate;
-  DEFAULT_MAP_ZOOM: number;
-  AUTO_REFRESH_INTERVAL: number;
-}
 
 /** Status labels mapping */
 export type StatusLabels = Record<OrderStatus, string>;
@@ -124,22 +108,6 @@ export interface OrderMarkerOptions {
 
 /** Popup options for order */
 export interface OrderPopupOptions {
-  showDetailButton?: boolean;
-}
-
-// ========================================
-// Constants
-// ========================================
-
-/** Valid status values */
-export const VALID_STATUSES: readonly OrderStatus[] = [
-  'pending',
-  'delivering',
-  'delivered',
-  'completed',
-] as const;
-
-/** Check if a string is a valid OrderStatus */
-export function isValidStatus(status: string): status is OrderStatus {
-  return VALID_STATUSES.includes(status as OrderStatus);
+  /** Shows a button to the detail page when set */
+  onDetailClick?: () => void;
 }

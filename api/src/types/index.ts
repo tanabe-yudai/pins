@@ -75,11 +75,6 @@ export interface UpdateStatusRequest {
   received_amount?: number | null;
 }
 
-/** Geocoding request */
-export interface GeocodeRequest {
-  address: string;
-}
-
 /** Geocoding result */
 export interface GeocodeResult {
   lat: number;
@@ -91,35 +86,10 @@ export interface GeocodeResult {
 // API Response Types
 // ========================================
 
-/** Generic API error response */
-export interface ApiError {
-  error: string;
-  details?: string;
-}
-
 /** Health check response */
 export interface HealthResponse {
   status: string;
   timestamp: string;
-  database: string;
-}
-
-/** Order deletion response */
-export interface DeleteResponse {
-  message: string;
-  id: number;
-}
-
-// ========================================
-// Database Types
-// ========================================
-
-/** Database configuration */
-export interface DatabaseConfig {
-  host: string;
-  port: number;
-  user: string;
-  password: string;
   database: string;
 }
 

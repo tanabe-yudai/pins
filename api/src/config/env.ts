@@ -1,0 +1,34 @@
+/**
+ * Typed access to environment variables.
+ * Other modules read settings from here instead of process.env.
+ */
+import 'dotenv/config';
+
+export const env = {
+  isProduction: process.env.NODE_ENV === 'production',
+  port: parseInt(process.env.PORT || '3001', 10),
+  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
+
+  db: {
+    host: process.env.DB_HOST || 'db',
+    port: parseInt(process.env.DB_PORT || '5432', 10),
+    user: process.env.DB_USER || 'postgres',
+    password: process.env.DB_PASSWORD || 'postgres',
+    database: process.env.DB_NAME || 'pindeli',
+  },
+
+  oidc: {
+    enabled: process.env.OIDC_ENABLED === 'true',
+    issuerUrl: process.env.OIDC_ISSUER_URL,
+    /** Issuer URL as seen from the browser, when it differs from issuerUrl */
+    browserIssuerUrl: process.env.OIDC_BROWSER_ISSUER_URL,
+    clientId: process.env.OIDC_CLIENT_ID,
+    clientSecret: process.env.OIDC_CLIENT_SECRET,
+    callbackUrl: process.env.OIDC_CALLBACK_URL,
+  },
+
+  keycloakAdmin: {
+    username: process.env.KEYCLOAK_ADMIN || 'admin',
+    password: process.env.KEYCLOAK_ADMIN_PASSWORD || 'admin',
+  },
+};

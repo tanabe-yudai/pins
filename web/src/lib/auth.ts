@@ -9,95 +9,46 @@ export interface User {
   name: string | null;
 }
 
-export interface AuthState {
-  isAuthenticated: boolean;
-  user: User | null;
-  isLoading: boolean;
+/** Login error; code tells why when the page has to react to it */
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    public code?: string
+  ) {
+    super(message);
+    this.name = 'AuthError';
+  }
 }
 
-type AuthListener = (state: AuthState) => void;
-
 /**
- * Read CSRF token from cookie (non-HttpOnly)
+ * Get the CSRF token from its cookie (non-HttpOnly)
  */
-function getCsrfTokenFromCookie(): string | null {
+export function getCsrfToken(): string | null {
   const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : null;
 }
 
 class AuthManager {
-  private state: AuthState = {
-    isAuthenticated: false,
-    user: null,
-    isLoading: true,
-  };
-
-  private listeners: Set<AuthListener> = new Set();
+  private user: User | null = null;
   private initialized = false;
 
   /**
-   * Initialize authentication state from server
+   * Get the current user, asking the server the first time
+   * @returns null if not authenticated
    */
-  async initialize(): Promise<void> {
-    if (this.initialized) return;
+  async loadUser(): Promise<User | null> {
+    if (this.initialized) return this.user;
 
     try {
-      const response = await fetch('/api/auth/me', {
-        credentials: 'include',
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        this.setState({
-          isAuthenticated: true,
-          user: data.user,
-          isLoading: false,
-        });
-      } else {
-        this.setState({
-          isAuthenticated: false,
-          user: null,
-          isLoading: false,
-        });
-      }
+      const response = await fetch('/api/auth/me', { credentials: 'include' });
+      this.user = response.ok ? (await response.json()).user : null;
     } catch (error) {
       console.error('Failed to initialize auth:', error);
-      this.setState({
-        isAuthenticated: false,
-        user: null,
-        isLoading: false,
-      });
+      this.user = null;
     }
 
     this.initialized = true;
-  }
-
-  /**
-   * Get current authentication state
-   */
-  getState(): AuthState {
-    return { ...this.state };
-  }
-
-  /**
-   * Get CSRF token from cookie
-   */
-  getCsrfToken(): string | null {
-    return getCsrfTokenFromCookie();
-  }
-
-  /**
-   * Get current user
-   */
-  getUser(): User | null {
-    return this.state.user;
-  }
-
-  /**
-   * Check if user is authenticated
-   */
-  isAuthenticated(): boolean {
-    return this.state.isAuthenticated;
+    return this.user;
   }
 
   /**
@@ -105,7 +56,7 @@ class AuthManager {
    */
   async logout(): Promise<void> {
     try {
-      const csrfToken = this.getCsrfToken();
+      const csrfToken = getCsrfToken();
       await fetch('/api/auth/logout', {
         method: 'POST',
         credentials: 'include',
@@ -115,88 +66,43 @@ class AuthManager {
       console.error('Logout error:', error);
     }
 
-    this.setState({
-      isAuthenticated: false,
-      user: null,
-      isLoading: false,
-    });
-
+    this.user = null;
     this.initialized = false;
   }
 
   /**
    * Login with username and password
    */
-  async login(username: string, password: string): Promise<User> {
-    const response = await fetch('/api/auth/login', {
+  login(username: string, password: string): Promise<void> {
+    return this.authenticate('/api/auth/login', { username, password }, 'ログインに失敗しました');
+  }
+
+  /**
+   * Change password for users with UPDATE_PASSWORD required action, and login
+   */
+  changePassword(username: string, currentPassword: string, newPassword: string): Promise<void> {
+    return this.authenticate(
+      '/api/auth/change-password',
+      { username, currentPassword, newPassword },
+      'パスワードの変更に失敗しました'
+    );
+  }
+
+  private async authenticate(url: string, body: object, defaultError: string): Promise<void> {
+    const response = await fetch(url, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify(body),
     });
 
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      const error = new Error(data.error || 'ログインに失敗しました');
-      (error as Error & { code?: string }).code = data.code;
-      throw error;
+      throw new AuthError(data.error || defaultError, data.code);
     }
 
-    const data = await response.json();
-    this.setState({
-      isAuthenticated: true,
-      user: data.user,
-      isLoading: false,
-    });
+    this.user = (await response.json()).user;
     this.initialized = true;
-
-    return data.user;
-  }
-
-  /**
-   * Change password for users with UPDATE_PASSWORD required action
-   */
-  async changePassword(
-    username: string,
-    currentPassword: string,
-    newPassword: string
-  ): Promise<User> {
-    const response = await fetch('/api/auth/change-password', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, currentPassword, newPassword }),
-    });
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || 'パスワードの変更に失敗しました');
-    }
-
-    const data = await response.json();
-    this.setState({
-      isAuthenticated: true,
-      user: data.user,
-      isLoading: false,
-    });
-    this.initialized = true;
-
-    return data.user;
-  }
-
-  /**
-   * Subscribe to auth state changes
-   */
-  subscribe(listener: AuthListener): () => void {
-    this.listeners.add(listener);
-    // Immediately call with current state
-    listener(this.getState());
-    return () => this.listeners.delete(listener);
-  }
-
-  private setState(newState: Partial<AuthState>): void {
-    this.state = { ...this.state, ...newState };
-    this.listeners.forEach(listener => listener(this.getState()));
   }
 }
 

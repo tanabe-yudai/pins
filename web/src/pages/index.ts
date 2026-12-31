@@ -5,17 +5,15 @@ import {
   initMap,
   createOrderMarker,
   createOrderInfoWindow,
+  createTextInfoWindow,
   reverseGeocode,
   getCurrentPosition,
 } from '../lib/googleMap';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
-import { initTheme, toggleTheme } from '../lib/theme';
-import { initIcons } from '../lib/icons';
-import { initSiteTitle, APP_LABELS } from '../lib/config';
-import { requireAuth } from '../lib/authGuard';
-import { auth } from '../lib/auth';
+import { APP_LABELS } from '../lib/config';
+import { initPage } from '../lib/page';
 import type { Order, CreateOrderRequest } from '../types';
 
 // State
@@ -90,9 +88,7 @@ async function handleMapClick(event: google.maps.MapMouseEvent): Promise<void> {
   tempMarker.setTitle(address);
 
   // Show info window
-  const infoWindow = new google.maps.InfoWindow({
-    content: address,
-  });
+  const infoWindow = createTextInfoWindow(address);
   infoWindow.open(map, tempMarker);
 
   toast.success('地図から住所を設定しました');
@@ -225,30 +221,7 @@ function setDefaultETA(): void {
  * Initialize page
  */
 async function init(): Promise<void> {
-  // Initialize theme and site title
-  initTheme();
-  initSiteTitle(APP_LABELS.pageMapRegister);
-
-  const user = await requireAuth();
-  const userDisplay = document.getElementById('userDisplay');
-  if (userDisplay && user) {
-    userDisplay.textContent = user.name || user.email;
-  }
-
-  // Logout button
-  const logoutBtn = document.getElementById('logoutBtn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
-      await auth.logout();
-      window.location.href = '/login.html';
-    });
-  }
-
-  // Theme toggle button
-  const themeToggle = getElementById('themeToggle');
-  if (themeToggle) {
-    themeToggle.addEventListener('click', toggleTheme);
-  }
+  await initPage(APP_LABELS.pageMapRegister);
 
   try {
     // Try to get current location for initial map center
@@ -257,7 +230,7 @@ async function init(): Promise<void> {
       initialCenter = await getCurrentPosition();
     } catch {
       // Silently fall back to default center if geolocation fails
-      console.log('Using default map center (geolocation unavailable)');
+      console.warn('Using default map center (geolocation unavailable)');
     }
 
     // Initialize map with current location or default center
@@ -294,9 +267,6 @@ async function init(): Promise<void> {
     console.error('Error initializing map:', error);
     toast.error('地図の初期化に失敗しました。Google Maps APIキーを確認してください。');
   }
-
-  // Initialize Lucide icons
-  initIcons();
 }
 
 // Initialize when DOM is ready

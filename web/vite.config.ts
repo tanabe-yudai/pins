@@ -1,5 +1,6 @@
-import { defineConfig } from 'vite';
-import { resolve } from 'path';
+import { defineConfig, type Plugin } from 'vite';
+import { readFileSync } from 'fs';
+import { basename, resolve } from 'path';
 import eslint from 'vite-plugin-eslint';
 
 // Collect all VITE_* env vars from process.env for Docker compatibility
@@ -11,8 +12,37 @@ for (const [key, value] of Object.entries(process.env)) {
   }
 }
 
+const PARTIALS_DIR = resolve(__dirname, 'src/partials');
+
+/**
+ * Replaces `<!-- include: name.html -->` with src/partials/name.html,
+ * and marks the link to the current page as active in the navbar
+ */
+function htmlPartials(): Plugin {
+  return {
+    name: 'html-partials',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html, { filename }) =>
+        html.replace(/^ *<!-- include: ([\w-]+\.html) -->\n/gm, (_match, name: string) => {
+          const partial = readFileSync(resolve(PARTIALS_DIR, name), 'utf8');
+          const link = `<a href="${basename(filename)}"`;
+          return name === 'navbar.html'
+            ? partial.replace(`${link}>`, `${link} class="active">`)
+            : partial;
+        }),
+    },
+    handleHotUpdate({ file, server }) {
+      if (file.startsWith(PARTIALS_DIR)) {
+        server.ws.send({ type: 'full-reload' });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    htmlPartials(),
     eslint({
       include: ['src/**/*.ts'],
       exclude: ['node_modules', 'dist'],

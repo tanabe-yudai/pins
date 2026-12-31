@@ -7,118 +7,88 @@ const MAX_ADDRESS_LENGTH = 500;
 const MAX_NOTE_LENGTH = 1000;
 
 /**
- * Sanitize string input - remove potentially dangerous characters
+ * Trim whitespace and remove null bytes
  * Note: This is a secondary defense; primary protection comes from parameterized queries
  */
 function sanitizeString(input: string): string {
-  // Trim whitespace
-  let sanitized = input.trim();
-  // Remove null bytes (can cause issues in some systems)
-  sanitized = sanitized.replace(/\0/g, '');
-  return sanitized;
+  return input.trim().replace(/\0/g, '');
+}
+
+function assertMaxLength(value: string, max: number, label: string): void {
+  if (value.length > max) {
+    throw new AppError(`${label}は${max}文字以内で入力してください`, 400);
+  }
+}
+
+function assertInRange(value: unknown, limit: number, label: string): void {
+  const num = parseFloat(String(value));
+  if (isNaN(num) || Math.abs(num) > limit) {
+    throw new AppError(`${label}は-${limit}から${limit}の範囲で指定してください`, 400);
+  }
+}
+
+function assertNonNegativeInteger(value: unknown, label: string): void {
+  if (value === undefined || value === null) return;
+  const num = parseInt(String(value), 10);
+  if (isNaN(num) || num < 0) {
+    throw new AppError(`${label}は0以上の整数で指定してください`, 400);
+  }
 }
 
 /**
- * Validate order creation/update data
- * Checks required fields and validates data types/ranges
+ * Validate and normalize the body of an order creation request
  */
 export function validateOrder(req: Request, _res: Response, next: NextFunction): void {
-  const { address, lat, lng, amount, eta, duration, note } = req.body as {
-    address?: string;
-    lat?: number | string;
-    lng?: number | string;
-    amount?: number | string;
-    eta?: string;
-    duration?: number | string;
-    note?: string;
-  };
+  const { address, lat, lng, amount, eta, duration, note } = req.body;
 
   // Either address OR lat/lng is required
   const hasAddress = address && address.trim() !== '';
   const hasCoordinates = lat !== undefined && lat !== null && lng !== undefined && lng !== null;
-
   if (!hasAddress && !hasCoordinates) {
-    return next(new AppError('住所または緯度経度が必要です', 400));
+    throw new AppError('住所または緯度経度が必要です', 400);
   }
 
-  // Validate and sanitize address if provided
   if (hasAddress) {
-    if (address.length > MAX_ADDRESS_LENGTH) {
-      return next(new AppError(`住所は${MAX_ADDRESS_LENGTH}文字以内で入力してください`, 400));
-    }
-    req.body.address = sanitizeString(address);
-  } else {
-    req.body.address = '';
+    assertMaxLength(address, MAX_ADDRESS_LENGTH, '住所');
   }
+  if (note) {
+    assertMaxLength(note, MAX_NOTE_LENGTH, '備考');
+    req.body.note = sanitizeString(note);
+  }
+  req.body.address = hasAddress ? sanitizeString(address) : '';
 
-  // If coordinates are not provided, set default values (0, 0)
-  if (!hasCoordinates) {
+  if (hasCoordinates) {
+    assertInRange(lat, 90, '緯度');
+    assertInRange(lng, 180, '経度');
+  } else {
+    // (0, 0) marks an order without coordinates
     req.body.lat = 0;
     req.body.lng = 0;
   }
 
-  // Note validation
-  if (note && note.length > MAX_NOTE_LENGTH) {
-    return next(new AppError(`備考は${MAX_NOTE_LENGTH}文字以内で入力してください`, 400));
-  }
+  assertNonNegativeInteger(amount, '金額');
+  assertNonNegativeInteger(duration, '所要時間');
 
-  if (note) {
-    req.body.note = sanitizeString(note);
-  }
-
-  // Type validation for coordinates (only if provided)
-  if (hasCoordinates) {
-    const latNum = parseFloat(String(lat));
-    const lngNum = parseFloat(String(lng));
-
-    if (isNaN(latNum) || latNum < -90 || latNum > 90) {
-      return next(new AppError('緯度は-90から90の範囲で指定してください', 400));
-    }
-
-    if (isNaN(lngNum) || lngNum < -180 || lngNum > 180) {
-      return next(new AppError('経度は-180から180の範囲で指定してください', 400));
-    }
-  }
-
-  // Optional fields validation
-  if (amount !== undefined && amount !== null) {
-    const amountNum = parseInt(String(amount), 10);
-    if (isNaN(amountNum) || amountNum < 0) {
-      return next(new AppError('金額は0以上の整数で指定してください', 400));
-    }
-  }
-
-  if (duration !== undefined && duration !== null) {
-    const durationNum = parseInt(String(duration), 10);
-    if (isNaN(durationNum) || durationNum < 0) {
-      return next(new AppError('所要時間は0以上の整数で指定してください', 400));
-    }
-  }
-
-  if (eta !== undefined && eta !== null && eta !== '') {
-    const etaDate = new Date(eta);
-    if (isNaN(etaDate.getTime())) {
-      return next(new AppError('配達予定時刻の形式が不正です', 400));
-    }
+  if (eta && isNaN(new Date(eta).getTime())) {
+    throw new AppError('配達予定時刻の形式が不正です', 400);
   }
 
   next();
 }
 
 /**
- * Validate status update request
- * Ensures status is one of the valid values
+ * Validate the body of a status update request
  */
 export function validateStatus(req: Request, _res: Response, next: NextFunction): void {
-  const { status } = req.body as { status?: string };
+  const { status } = req.body;
 
   if (!status) {
-    return next(new AppError('ステータスは必須です', 400));
+    throw new AppError('ステータスは必須です', 400);
   }
-
   if (!isValidStatus(status)) {
-    return next(
-      new AppError(`ステータスは ${VALID_STATUSES.join(', ')} のいずれかを指定してください`, 400)
+    throw new AppError(
+      `ステータスは ${VALID_STATUSES.join(', ')} のいずれかを指定してください`,
+      400
     );
   }
 
@@ -126,38 +96,27 @@ export function validateStatus(req: Request, _res: Response, next: NextFunction)
 }
 
 /**
- * Validate ID parameter
- * Ensures ID is a valid integer
+ * Validate the ID parameter
  */
 export function validateId(req: Request, _res: Response, next: NextFunction): void {
-  const { id } = req.params;
-
-  if (!id || isNaN(parseInt(id, 10))) {
-    return next(new AppError('有効なIDを指定してください', 400));
+  if (isNaN(parseInt(req.params.id, 10))) {
+    throw new AppError('有効なIDを指定してください', 400);
   }
 
   next();
 }
 
 /**
- * Validate geocode request
- * Ensures address is provided and within limits
+ * Validate and normalize the body of a geocoding request
  */
 export function validateGeocode(req: Request, _res: Response, next: NextFunction): void {
-  const { address } = req.body as { address?: string };
+  const { address } = req.body;
 
   if (!address || address.trim() === '') {
-    return next(new AppError('住所は必須です', 400));
+    throw new AppError('住所は必須です', 400);
   }
-
-  if (address.length > MAX_ADDRESS_LENGTH) {
-    return next(new AppError(`住所は${MAX_ADDRESS_LENGTH}文字以内で入力してください`, 400));
-  }
-
-  // Sanitize and normalize address
+  assertMaxLength(address, MAX_ADDRESS_LENGTH, '住所');
   req.body.address = sanitizeString(address);
 
   next();
 }
-
-export { VALID_STATUSES };

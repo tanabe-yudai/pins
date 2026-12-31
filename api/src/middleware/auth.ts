@@ -5,18 +5,17 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
 import { verifyAccessToken, refreshAccessToken } from '../services/oidc';
+import {
+  ACCESS_TOKEN_COOKIE,
+  CSRF_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  setTokenCookies,
+} from '../services/session';
 import { TokenUser } from '../types';
 
-export const ACCESS_TOKEN_COOKIE = 'access_token';
-export const REFRESH_TOKEN_COOKIE = 'refresh_token';
-export const CSRF_TOKEN_COOKIE = 'csrf_token';
-
-// Extend Express Request type to include user
-declare global {
-  namespace Express {
-    interface Request {
-      user?: TokenUser;
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    user?: TokenUser;
   }
 }
 
@@ -34,29 +33,6 @@ const PUBLIC_ROUTES = [
 
 function isPublicRoute(path: string): boolean {
   return PUBLIC_ROUTES.some(route => path === route || path.startsWith(route + '/'));
-}
-
-/**
- * Set JWT tokens as HttpOnly cookies
- */
-export function setTokenCookies(res: Response, accessToken: string, refreshToken: string): void {
-  const isProduction = process.env.NODE_ENV === 'production';
-  const cookieBase = {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: 'lax' as const,
-    path: '/',
-  };
-
-  res.cookie(ACCESS_TOKEN_COOKIE, accessToken, {
-    ...cookieBase,
-    maxAge: 30 * 60 * 1000, // 30 minutes
-  });
-
-  res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, {
-    ...cookieBase,
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-  });
 }
 
 /**
@@ -82,12 +58,7 @@ export async function authMiddleware(
   // 1. Validate access_token
   if (accessToken) {
     try {
-      const payload = await verifyAccessToken(accessToken);
-      req.user = {
-        sub: payload.sub as string,
-        email: payload.email as string,
-        name: payload.name as string | undefined,
-      };
+      req.user = await verifyAccessToken(accessToken);
       return next();
     } catch {
       // access_token invalid/expired, try refresh
@@ -97,16 +68,10 @@ export async function authMiddleware(
   // 2. Try refresh
   if (refreshToken) {
     try {
-      const result = await refreshAccessToken(refreshToken);
-      if (result) {
-        setTokenCookies(res, result.accessToken, result.refreshToken);
-
-        const payload = await verifyAccessToken(result.accessToken);
-        req.user = {
-          sub: payload.sub as string,
-          email: payload.email as string,
-          name: payload.name as string | undefined,
-        };
+      const tokens = await refreshAccessToken(refreshToken);
+      if (tokens) {
+        setTokenCookies(res, tokens);
+        req.user = await verifyAccessToken(tokens.accessToken);
         return next();
       }
     } catch (error) {
@@ -134,5 +99,3 @@ export function csrfMiddleware(req: Request, _res: Response, next: NextFunction)
 
   next();
 }
-
-export default authMiddleware;

@@ -1,17 +1,20 @@
 /**
  * Detail page (detail.html)
  */
-import { initMap, createOrderMarker } from '../lib/googleMap';
+import { initMap, createOrderMarker, createTextInfoWindow } from '../lib/googleMap';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
-import { getElementById, openNavigation, formatCurrency, formatDate } from '../lib/utils';
-import { STATUS_LABELS } from '../lib/config';
+import { confirmAndDeleteOrder } from '../lib/orders';
+import {
+  getElementById,
+  openNavigation,
+  formatCurrency,
+  formatDate,
+  showEmptyState,
+} from '../lib/utils';
+import { APP_LABELS, STATUS_LABELS } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
-import { initTheme, toggleTheme } from '../lib/theme';
-import { initSiteTitle, APP_LABELS } from '../lib/config';
-import { initIcons } from '../lib/icons';
-import { requireAuth } from '../lib/authGuard';
-import { auth } from '../lib/auth';
+import { initPage } from '../lib/page';
 import type { OrderWithHistory } from '../types';
 
 // Get order ID from URL
@@ -135,9 +138,7 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
       const map = await initMap('map', { center: { lat: order.lat, lng: order.lng }, zoom: 15 });
       const marker = createOrderMarker(order, map, { radius: 12 });
 
-      const infoWindow = new google.maps.InfoWindow({
-        content: order.address,
-      });
+      const infoWindow = createTextInfoWindow(order.address);
       infoWindow.open(map, marker);
     } catch (error) {
       console.error('Error initializing map:', error);
@@ -188,11 +189,7 @@ async function displayOrderDetail(order: OrderWithHistory): Promise<void> {
   if (historyHtml) {
     setSanitizedContent(historyList, historyHtml);
   } else {
-    historyList.textContent = '';
-    const emptyDiv = document.createElement('div');
-    emptyDiv.className = 'empty-state';
-    emptyDiv.textContent = '履歴がありません';
-    historyList.appendChild(emptyDiv);
+    showEmptyState(historyList, '履歴がありません');
   }
 }
 
@@ -209,23 +206,11 @@ function openNavigationForOrder(): void {
 }
 
 /**
- * Handle order deletion
+ * Delete the order and go back to the list
  */
 async function handleDeleteOrder(): Promise<void> {
-  if (!orderId) return;
-
-  if (!confirm('この案件を削除してもよろしいですか？')) {
-    return;
-  }
-
-  try {
-    await api.deleteOrder(orderId);
-    toast.success('案件を削除しました');
-    // Redirect to orders list after deletion
+  if (orderId && (await confirmAndDeleteOrder(orderId))) {
     window.location.href = 'orders.html';
-  } catch (error) {
-    console.error('Error deleting order:', error);
-    toast.error('案件の削除に失敗しました');
   }
 }
 
@@ -233,35 +218,9 @@ async function handleDeleteOrder(): Promise<void> {
  * Initialize page
  */
 async function init(): Promise<void> {
-  // Initialize theme
-  initTheme();
-  initSiteTitle(APP_LABELS.pageOrderDetail);
-
-  const user = await requireAuth();
-  const userDisplay = document.getElementById('userDisplay');
-  if (userDisplay && user) {
-    userDisplay.textContent = user.name || user.email;
-  }
-
-  // Logout button
-  const logoutBtn = document.getElementById('logoutBtn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
-      await auth.logout();
-      window.location.href = '/login.html';
-    });
-  }
-
-  // Theme toggle button
-  const themeToggle = getElementById('themeToggle');
-  if (themeToggle) {
-    themeToggle.addEventListener('click', toggleTheme);
-  }
+  await initPage(APP_LABELS.pageOrderDetail);
 
   loadOrderDetail();
-
-  // Initialize Lucide icons
-  initIcons();
 }
 
 // Initialize when DOM is ready

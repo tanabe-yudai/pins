@@ -13,7 +13,7 @@
 
 ## プロジェクト概要
 
-Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。Google Maps APIで地図表示・ジオコーディングを行います。
+Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API、住所→座標のAPIはOpenStreetMap Nominatimを使います。
 
 ## よく使うコマンド
 
@@ -46,47 +46,62 @@ cd api && npm install && npm run dev
 cd web && npm install && npm start
 ```
 
+### テスト・静的チェック
+
+```bash
+# APIテスト（PostgreSQL起動が必要。テスト用DBを自動で作成・削除し、開発データには触れない）
+cd api && npm test
+
+# 型チェック・Lint（api, web 共通）
+npm run type-check && npm run lint
+```
+
 ## アーキテクチャ
 
 ```plain
 pin-deli/
 ├── api/                    # Express.js REST API (ポート 3001)
-│   └── src/
-│       ├── server.ts       # エントリーポイント
-│       ├── routes/         # APIルート（orders, geocode, health, auth）
-│       ├── middleware/     # 認証、レート制限等
-│       ├── services/       # ビジネスロジック（session, oidc, initialization）
-│       ├── config/         # 設定（DB接続等）
-│       └── seed.ts         # サンプルデータ生成
+│   ├── src/
+│   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）
+│   │   ├── app.ts          # Expressアプリの組み立て
+│   │   ├── routes/         # APIルート（orders, geocode, health, auth）
+│   │   ├── middleware/     # 認証・CSRF、バリデーション、エラー処理
+│   │   ├── repositories/   # SQL（orders, status_history）
+│   │   ├── services/       # 外部連携（oidc, keycloakAdmin, geocoding）とsession Cookie
+│   │   ├── config/         # 環境変数（env.ts）、DB接続とトランザクション
+│   │   └── seed.ts         # サンプルデータ生成
+│   └── test/               # APIテスト（node:test、擬似IdP）
 ├── web/                    # TypeScript フロントエンド (ポート 80)
 │   ├── src/
 │   │   ├── pages/          # ページ別スクリプト
-│   │   ├── lib/            # 共有ライブラリ（API, map, auth等）
+│   │   ├── lib/            # 共有ライブラリ（API, map, auth, page等）
+│   │   ├── partials/       # 全ページ共通のHTML（head, navbar）
 │   │   ├── styles/         # CSS
 │   │   └── types/          # 型定義
 │   ├── index.html          # 店舗側 - 地図付き注文登録
 │   ├── orders.html         # 案件一覧
 │   ├── detail.html         # 案件詳細
 │   ├── delivery.html       # 配達員用モバイル画面
-│   ├── login.html          # ログインページ
-│   └── register.html       # ユーザー登録ページ
+│   └── login.html          # ログイン・初回パスワード変更
 └── db/
-    └── init.sql            # PostgreSQLスキーマ（認証テーブル含む）
+    └── init.sql            # PostgreSQLスキーマ
 ```
 
 ### データフロー
 
-1. `index.html`で住所をジオコーディング（Google Maps Geocoding API）して注文を作成
+1. `index.html`で地図をクリックして配達先を指定し（住所は逆ジオコーディングで自動入力）、注文を作成
 2. PostgreSQLの`orders`テーブルに保存、ステータス履歴は`status_history`テーブルに記録
-3. 配達員が`delivery.html`でステータス更新（モバイル最適化、15秒ごとに自動更新）
+3. 配達員が`delivery.html`でステータス更新（モバイル最適化、30秒ごとに自動更新）
 4. ステータス遷移: `pending`（待機中）→ `delivering`（配達中）→ `delivered`（配達済）→ `completed`（下げ膳済）
 
 ### 主要パターン
 
-- **API**: ルートごとにファイル分割（`routes/`）、`pg` Poolでデータベース接続
-- **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）
-- **ステータス更新**: データベーストランザクションでステータス履歴も同時記録（`PATCH /api/orders/:id/status`）
-- **レート制限**: 一般API（100リクエスト/15分）、ジオコーディング（10リクエスト/分）
+- **API**: ルートは`asyncHandler`で包み、エラーは`AppError`をthrowする。SQLは`repositories/`に置く
+- **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
+- **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
+- **HTMLの共通部分**: `<!-- include: navbar.html -->`をビルド時に`src/partials/`の内容へ置換（`vite.config.ts`）
+- **ステータス更新**: `withTransaction`でステータス履歴も同時記録（`PATCH /api/orders/:id/status`）
+- **レート制限**: 一般API（100リクエスト/15分）、ジオコーディング（1リクエスト/秒、Nominatimの利用規約による）
 
 ## APIエンドポイント
 
@@ -121,28 +136,18 @@ DB_NAME=pindeli
 - Web UI: <http://localhost> (開発: 3000, 本番: 80)
 - API: <http://localhost:3001>
 - PostgreSQL: localhost:5432
-- Keycloak: <http://localhost:8080>（OIDC有効時のみ）
+- Keycloak: <http://localhost:8080>
 
 ## 認証機能
 
 ### 概要
 
-- **ローカル認証**: メールアドレス/パスワードによる認証
-- **OIDC認証**: Keycloak、Auth0、Google等の外部IdPに対応（オプション）
-- **招待コード**: ユーザー登録には招待コードが必須
+- **OIDC認証（必須）**: ユーザー管理はKeycloakで行い、アプリのDBにはユーザー情報を持たない。`OIDC_ENABLED=true`でないとログインできない
+- **ログイン**: 自前のログインフォームからKeycloakのDirect Access Grantを使う
+- **初回パスワード変更**: Keycloakで`UPDATE_PASSWORD`が必要なユーザーは、ログイン画面で変更する（Keycloak Admin APIを使用）
+- **セッション**: JWTをHttpOnly Cookieに保存し、CSRFトークンはCookieとヘッダーの一致で検証する
 
-### 招待コードの初期設定
-
-環境変数 `INITIAL_INVITATION_CODE` を設定すると、API起動時に自動的に招待コードが作成されます。
-
-```bash
-# .envファイルに追加
-INITIAL_INVITATION_CODE=WELCOME2024
-```
-
-招待コードは冪等性があり、同じコードが既に存在する場合はスキップされます。
-
-### OIDC認証（Keycloak）の設定（任意）
+### OIDC認証（Keycloak）の設定
 
 1. **Keycloakの起動確認**
 
@@ -155,13 +160,14 @@ INITIAL_INVITATION_CODE=WELCOME2024
 2. **Realmの作成**
 
    - 左上の "master" → "Create Realm"
-   - Realm name: `pin-deli`
+   - Realm name: `suzukiya`（`docker-compose.yml`の`OIDC_ISSUER_URL`に合わせる）
 
 3. **Clientの作成**
 
    - Clients → Create client
    - Client ID: `pindeli-app`
    - Client authentication: ON
+   - Direct access grants: ON
    - Valid redirect URIs: `http://localhost:3000/*`
    - Web origins: `http://localhost:3000`
 
@@ -175,7 +181,6 @@ INITIAL_INVITATION_CODE=WELCOME2024
    ```bash
    # .envファイルに追加
    OIDC_ENABLED=true
-   OIDC_ISSUER_URL=http://localhost:8080/realms/pin-deli
    OIDC_CLIENT_ID=pindeli-app
    OIDC_CLIENT_SECRET=<コピーしたシークレット>
    OIDC_CALLBACK_URL=http://localhost:3000/api/auth/oidc/callback
@@ -191,13 +196,13 @@ INITIAL_INVITATION_CODE=WELCOME2024
 
 | メソッド | エンドポイント | 説明 |
 | ------ | --------------- | ------ |
-| POST | /api/auth/register | 登録（招待コード必須） |
 | POST | /api/auth/login | ログイン |
+| POST | /api/auth/change-password | 初回パスワード変更 |
 | POST | /api/auth/logout | ログアウト |
 | GET | /api/auth/me | 現在ユーザー取得 |
 | GET | /api/auth/oidc | OIDC認証開始 |
 | GET | /api/auth/oidc/callback | OIDCコールバック |
-| GET | /api/auth/oidc/enabled | OIDC有効確認 |
+| GET | /api/auth/oidc/status | OIDC有効確認 |
 
 ## コミット規約
 

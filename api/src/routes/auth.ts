@@ -2,32 +2,33 @@
  * Authentication Routes
  * JWT-based OIDC authentication
  */
-import { Router, Request, Response, NextFunction, CookieOptions } from 'express';
-import crypto from 'crypto';
+import { Router, Response } from 'express';
+import { env } from '../config/env';
 import { AppError } from '../middleware/errorHandler';
 import {
-  setTokenCookies,
-  ACCESS_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
-  CSRF_TOKEN_COOKIE,
-} from '../middleware/auth';
-import {
-  initializeOIDC,
-  isOIDCEnabled,
-  getAuthorizationUrl,
-  handleCallback,
+  AuthResult,
+  GRANT_ERROR,
   generateOIDCState,
+  getAuthorizationUrl,
+  getGrantError,
+  handleCallback,
+  isOIDCEnabled,
   passwordGrant,
 } from '../services/oidc';
 import { changeUserPassword } from '../services/keycloakAdmin';
+import { endSession, startSession } from '../services/session';
+import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
+
+const OIDC_STATE_TTL = 10 * 60 * 1000; // 10 minutes
+const MIN_PASSWORD_LENGTH = 8;
 
 // Temporary storage for OIDC state (in production, use Redis or DB)
 const oidcStates = new Map<string, { nonce: string; expiresAt: number }>();
 
 // Warn if using in-memory storage in production
-if (process.env.NODE_ENV === 'production') {
+if (env.isProduction) {
   console.warn(
     '⚠️  WARNING: Using in-memory storage for OIDC state in production. ' +
       'Authentication flows will be lost on server restart. ' +
@@ -35,196 +36,136 @@ if (process.env.NODE_ENV === 'production') {
   );
 }
 
-// Initialize OIDC on startup
-initializeOIDC().catch(console.error);
+function requireAuthService(): void {
+  if (!isOIDCEnabled()) {
+    throw new AppError('認証サービスが無効です', 503);
+  }
+}
+
+function requireCallbackUrl(): string {
+  if (!env.oidc.callbackUrl) {
+    throw new AppError('OIDC設定が不完全です', 500);
+  }
+  return env.oidc.callbackUrl;
+}
+
+function sendLoginSuccess(res: Response, result: AuthResult): void {
+  startSession(res, result);
+  res.json({ success: true, user: result.user });
+}
+
+/** Explain a failed password grant to the user */
+function toLoginError(error: unknown): AppError {
+  switch (getGrantError(error)) {
+    case GRANT_ERROR.passwordChangeRequired:
+      return new AppError(
+        'パスワードの変更が必要です。新しいパスワードを設定してください。',
+        403,
+        'PASSWORD_CHANGE_REQUIRED'
+      );
+    case GRANT_ERROR.accountDisabled:
+      return new AppError('アカウントが無効化されています。', 403);
+    default:
+      return new AppError('ユーザー名またはパスワードが正しくありません', 401);
+  }
+}
+
+/**
+ * Check the current password of a user who has to change it.
+ * Keycloak refuses the login, but only names this reason if the password is correct.
+ */
+async function verifyPasswordChangeRequired(username: string, password: string): Promise<void> {
+  try {
+    await passwordGrant(username, password);
+  } catch (error) {
+    if (getGrantError(error) === GRANT_ERROR.passwordChangeRequired) return;
+    throw new AppError('現在のパスワードが正しくありません', 401);
+  }
+  throw new AppError('パスワード変更は不要です。通常のログインをご利用ください。', 400);
+}
 
 /**
  * POST /auth/login - Login with username/password via Keycloak Direct Access Grant
  */
-router.post('/login', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    if (!isOIDCEnabled()) {
-      throw new AppError('認証サービスが無効です', 503);
-    }
+router.post(
+  '/login',
+  asyncHandler(async (req, res) => {
+    requireAuthService();
 
     const { username, password } = req.body;
     if (!username || !password) {
       throw new AppError('ユーザー名とパスワードを入力してください', 400);
     }
 
-    const result = await passwordGrant(username, password);
-
-    setTokenCookies(res, result.accessToken, result.refreshToken);
-
-    const csrfToken = crypto.randomBytes(32).toString('hex');
-    res.cookie(CSRF_TOKEN_COOKIE, csrfToken, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: '/',
+    const result = await passwordGrant(username, password).catch(error => {
+      throw toLoginError(error);
     });
-
-    res.json({
-      success: true,
-      user: result.user,
-    });
-  } catch (error) {
-    if (error instanceof AppError) {
-      return next(error);
-    }
-    // Keycloak returns specific error descriptions for required actions
-    const desc = (error as { error_description?: string }).error_description;
-    if (desc === 'Account is not fully set up') {
-      return next(
-        new AppError(
-          'パスワードの変更が必要です。新しいパスワードを設定してください。',
-          403,
-          'PASSWORD_CHANGE_REQUIRED'
-        )
-      );
-    }
-    if (desc === 'Account disabled') {
-      return next(new AppError('アカウントが無効化されています。', 403));
-    }
-    next(new AppError('ユーザー名またはパスワードが正しくありません', 401));
-  }
-});
+    sendLoginSuccess(res, result);
+  })
+);
 
 /**
  * POST /auth/change-password - Change password for users with UPDATE_PASSWORD required action
  */
 router.post(
   '/change-password',
-  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      if (!isOIDCEnabled()) {
-        throw new AppError('認証サービスが無効です', 503);
-      }
+  asyncHandler(async (req, res) => {
+    requireAuthService();
 
-      const { username, currentPassword, newPassword } = req.body;
-      if (!username || !currentPassword || !newPassword) {
-        throw new AppError('ユーザー名、現在のパスワード、新しいパスワードを入力してください', 400);
-      }
-
-      if (newPassword.length < 8) {
-        throw new AppError('新しいパスワードは8文字以上で入力してください', 400);
-      }
-
-      // Verify current credentials: "Account is not fully set up" confirms correct password
-      try {
-        await passwordGrant(username, currentPassword);
-        // If grant succeeds, user doesn't need password change
-        throw new AppError('パスワード変更は不要です。通常のログインをご利用ください。', 400);
-      } catch (grantError) {
-        if (grantError instanceof AppError) throw grantError;
-        const desc = (grantError as { error_description?: string }).error_description;
-        if (desc !== 'Account is not fully set up') {
-          throw new AppError('現在のパスワードが正しくありません', 401);
-        }
-      }
-
-      // Use Keycloak Admin API to change password and remove required action
-      await changeUserPassword(username, newPassword);
-
-      // Auto-login with new password
-      const result = await passwordGrant(username, newPassword);
-
-      setTokenCookies(res, result.accessToken, result.refreshToken);
-
-      const csrfToken = crypto.randomBytes(32).toString('hex');
-      res.cookie(CSRF_TOKEN_COOKIE, csrfToken, {
-        httpOnly: false,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        path: '/',
-      });
-
-      res.json({
-        success: true,
-        user: result.user,
-      });
-    } catch (error) {
-      if (error instanceof AppError) {
-        return next(error);
-      }
-      console.error('Password change failed:', error);
-      next(new AppError('パスワードの変更に失敗しました', 500));
+    const { username, currentPassword, newPassword } = req.body;
+    if (!username || !currentPassword || !newPassword) {
+      throw new AppError('ユーザー名、現在のパスワード、新しいパスワードを入力してください', 400);
     }
-  }
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      throw new AppError(`新しいパスワードは${MIN_PASSWORD_LENGTH}文字以上で入力してください`, 400);
+    }
+
+    await verifyPasswordChangeRequired(username, currentPassword);
+
+    try {
+      await changeUserPassword(username, newPassword);
+      sendLoginSuccess(res, await passwordGrant(username, newPassword));
+    } catch (error) {
+      console.error('Password change failed:', error);
+      throw new AppError('パスワードの変更に失敗しました', 500);
+    }
+  })
 );
 
 /**
  * POST /auth/logout - Logout and clear cookies
  */
-router.post('/logout', async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const cookieOptions: CookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    };
-
-    res.clearCookie(ACCESS_TOKEN_COOKIE, cookieOptions);
-    res.clearCookie(REFRESH_TOKEN_COOKIE, cookieOptions);
-    res.clearCookie(CSRF_TOKEN_COOKIE, { ...cookieOptions, httpOnly: false });
-
-    res.json({ message: 'ログアウトしました' });
-  } catch (error) {
-    next(error);
-  }
+router.post('/logout', (_req, res) => {
+  endSession(res);
+  res.json({ message: 'ログアウトしました' });
 });
 
 /**
  * GET /auth/me - Get current user info from JWT claims
  */
-router.get('/me', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    if (!req.user) {
-      throw new AppError('認証が必要です', 401);
-    }
-
-    res.json({
-      user: {
-        sub: req.user.sub,
-        email: req.user.email,
-        name: req.user.name || null,
-      },
-    });
-  } catch (error) {
-    next(error);
+router.get('/me', (req, res) => {
+  if (!req.user) {
+    throw new AppError('認証が必要です', 401);
   }
+
+  const { sub, email, name } = req.user;
+  res.json({ user: { sub, email, name: name || null } });
 });
 
 /**
  * GET /auth/oidc - Start OIDC authentication flow
  */
-router.get('/oidc', async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    if (!isOIDCEnabled()) {
-      throw new AppError('OIDC認証は現在無効です', 400);
-    }
-
-    const callbackUrl = process.env.OIDC_CALLBACK_URL;
-    if (!callbackUrl) {
-      throw new AppError('OIDC設定が不完全です', 500);
-    }
-
-    const state = generateOIDCState();
-    const nonce = generateOIDCState();
-
-    oidcStates.set(state, {
-      nonce,
-      expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
-    });
-
-    const authUrl = getAuthorizationUrl(callbackUrl, state, nonce);
-    res.redirect(authUrl);
-  } catch (error) {
-    next(error);
+router.get('/oidc', (_req, res) => {
+  if (!isOIDCEnabled()) {
+    throw new AppError('OIDC認証は現在無効です', 400);
   }
+  const callbackUrl = requireCallbackUrl();
+
+  const state = generateOIDCState();
+  const nonce = generateOIDCState();
+  oidcStates.set(state, { nonce, expiresAt: Date.now() + OIDC_STATE_TTL });
+
+  res.redirect(getAuthorizationUrl(callbackUrl, state, nonce));
 });
 
 /**
@@ -233,56 +174,28 @@ router.get('/oidc', async (_req: Request, res: Response, next: NextFunction): Pr
  */
 router.get(
   '/oidc/callback',
-  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const state = req.query.state as string;
-      const storedData = oidcStates.get(state);
+  asyncHandler(async (req, res) => {
+    const state = req.query.state as string;
+    const storedData = oidcStates.get(state);
+    oidcStates.delete(state);
 
-      if (!storedData || storedData.expiresAt < Date.now()) {
-        oidcStates.delete(state);
-        throw new AppError('認証セッションが無効または期限切れです', 400);
-      }
-
-      oidcStates.delete(state);
-
-      const callbackUrl = process.env.OIDC_CALLBACK_URL;
-      if (!callbackUrl) {
-        throw new AppError('OIDC設定が不完全です', 500);
-      }
-
-      const fullCallbackUrl = new URL(req.originalUrl, `${req.protocol}://${req.get('host')}`);
-
-      const result = await handleCallback(callbackUrl, fullCallbackUrl, state, storedData.nonce);
-
-      // Store JWT tokens in HttpOnly cookies
-      setTokenCookies(res, result.accessToken, result.refreshToken);
-
-      // Set CSRF token cookie (readable by frontend)
-      const csrfToken = crypto.randomBytes(32).toString('hex');
-      res.cookie(CSRF_TOKEN_COOKIE, csrfToken, {
-        httpOnly: false,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        path: '/',
-      });
-
-      // Redirect to frontend
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-      res.redirect(frontendUrl);
-    } catch (error) {
-      next(error);
+    if (!storedData || storedData.expiresAt < Date.now()) {
+      throw new AppError('認証セッションが無効または期限切れです', 400);
     }
-  }
+
+    const callbackUrl = requireCallbackUrl();
+    const requestUrl = new URL(req.originalUrl, `${req.protocol}://${req.get('host')}`);
+    startSession(res, await handleCallback(callbackUrl, requestUrl, state, storedData.nonce));
+
+    res.redirect(env.frontendUrl);
+  })
 );
 
 /**
  * GET /auth/oidc/status - Check if OIDC is enabled
  */
-router.get('/oidc/status', (_req: Request, res: Response): void => {
-  res.json({
-    enabled: isOIDCEnabled(),
-  });
+router.get('/oidc/status', (_req, res) => {
+  res.json({ enabled: isOIDCEnabled() });
 });
 
 export default router;
