@@ -52,6 +52,9 @@ cd web && npm install && npm start
 # APIテスト（PostgreSQL起動が必要。テスト用DBを自動で作成・削除し、開発データには触れない）
 cd api && npm test
 
+# 暗号化のテスト（Node.js 22.18以降が必要）
+cd web && npm test
+
 # 型チェック・Lint（api, web 共通）
 npm run type-check && npm run lint
 ```
@@ -64,33 +67,34 @@ pin-deli/
 │   ├── src/
 │   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）
 │   │   ├── app.ts          # Expressアプリの組み立て
-│   │   ├── routes/         # APIルート（orders, geocode, health, auth）
-│   │   ├── middleware/     # 認証・CSRF、バリデーション、エラー処理
-│   │   ├── repositories/   # SQL（orders, status_history）
+│   │   ├── plugin.ts       # プラグインの拡張点
+│   │   ├── routes/         # APIルート（orders, members, store, geocode, health, auth）
+│   │   ├── middleware/     # 認証・CSRF、店舗での権限、バリデーション、エラー処理
+│   │   ├── repositories/   # SQL（テーブルごと）
 │   │   ├── services/       # 外部連携（oidc, geocoding）、session、access（権限の判定）
 │   │   ├── config/         # 環境変数（env.ts）、DB接続とトランザクション
 │   │   └── seed.ts         # サンプルデータ生成
+│   ├── db/                 # スキーマ（accounts.sql, store.sql）とmigrations/
 │   └── test/               # APIテスト（node:test、擬似IdP）
-├── web/                    # TypeScript フロントエンド (ポート 80)
-│   ├── src/
-│   │   ├── pages/          # ページ別スクリプト
-│   │   ├── lib/            # 共有ライブラリ（API, map, auth, page等）
-│   │   ├── partials/       # 全ページ共通のHTML（head, navbar）
-│   │   ├── styles/         # CSS
-│   │   └── types/          # 型定義
-│   ├── index.html          # 店舗側 - 地図付き注文登録
-│   ├── orders.html         # 案件一覧
-│   ├── detail.html         # 案件詳細
-│   ├── delivery.html       # 配達員用モバイル画面
-│   ├── login.html          # ログイン
-│   └── members.html        # メンバーの招待と削除（管理者用）
-└── db/
-    └── init.sql            # PostgreSQLスキーマ
+└── web/                    # TypeScript フロントエンド (ポート 80)
+    ├── src/
+    │   ├── pages/          # ページ別スクリプト
+    │   ├── lib/            # 共有ライブラリ（API, 地図, auth, page, plugin等）
+    │   ├── partials/       # 全ページ共通のHTML（head, navbar）
+    │   ├── styles/         # CSS
+    │   └── types/          # 型定義
+    ├── index.html          # 店舗側 - 地図付き注文登録
+    ├── orders.html         # 案件一覧
+    ├── detail.html         # 案件詳細
+    ├── delivery.html       # 配達員用モバイル画面
+    ├── login.html          # ログイン
+    ├── members.html        # メンバーの招待と削除（管理者用）
+    └── plugin.html         # プラグインが中身を描くページ
 ```
 
 ### データフロー
 
-1. `index.html`で地図をクリックして配達先を指定し（住所は逆ジオコーディングで自動入力）、注文を作成
+1. `index.html`で地図をクリックして配達先を指定し（住所は逆ジオコーディングで自動入力）、ブラウザで暗号化して注文を作成
 2. PostgreSQLの`orders`テーブルに保存、ステータス履歴は`status_history`テーブルに記録
 3. 配達員が`delivery.html`でステータス更新（モバイル最適化、30秒ごとに自動更新）
 4. ステータス遷移: `pending`（待機中）→ `delivering`（配達中）→ `delivered`（配達済）→ `completed`（下げ膳済）
@@ -98,6 +102,8 @@ pin-deli/
 ### 主要パターン
 
 - **API**: ルートは`asyncHandler`で包み、エラーは`AppError`をthrowする。SQLは`repositories/`に置く
+- **プラグイン**: APIは`PLUGIN_PATH`、画面は`PLUGIN_SCRIPT`でモジュールを読み込む。拡張点は`api/src/plugin.ts`と`web/src/lib/plugin.ts`だけに置く。本体は1店舗用で、複数店舗などプラグイン側の都合を本体のコードに書かない
+- **スキーマの切り替え**: プラグインは`runInSchema()`で、クエリの対象を別のスキーマの表に切り替えられる。そのため本体のSQLにスキーマ名を書かない。DBには`db.query()`と`withTransaction()`だけでアクセスする
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
 - **HTMLの共通部分**: `<!-- include: navbar.html -->`をビルド時に`src/partials/`の内容へ置換（`vite.config.ts`）
@@ -110,25 +116,33 @@ pin-deli/
 | ------ | --------------- | ------ |
 | GET | /api/health | ヘルスチェック |
 | POST | /api/geocode | 住所→座標変換（レート制限あり） |
+| GET | /api/store | 店舗での役割、店舗キーのID、平文が残る注文のID |
+| PUT | /api/store/key | 店舗キーのIDの登録（管理者のみ、一度だけ） |
 | GET | /api/orders | 全注文取得 |
 | GET | /api/orders/:id | 注文詳細（ステータス履歴含む） |
 | POST | /api/orders | 注文作成 |
 | PUT | /api/orders/:id | 注文更新 |
+| PUT | /api/orders/:id/encryption | 導入前の平文の注文を暗号文に置き換え |
 | PATCH | /api/orders/:id/status | ステータス更新（履歴記録付き） |
 | DELETE | /api/orders/:id | 注文削除（履歴も連動削除） |
 | GET | /api/members | 管理者とメンバーの一覧（管理者のみ） |
 | POST | /api/members | メンバーの招待（管理者のみ） |
-| DELETE | /api/members/:id | メンバーの削除（管理者のみ） |
+| DELETE | /api/members/:id | メンバーの削除（管理者のみ、自分以外） |
 
 ## データベーススキーマ
 
 `orders`と`status_history`はCASCADE削除で連携する:
 
-- `orders`: 注文データ本体、statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）
-- `status_history`: ステータス変更の監査ログ
+- `store`: 店舗の設定（1行だけ）。`key_id`は店舗キーの識別子で、鍵そのものではない
+- `orders`: 注文データ本体。statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）。内容は`encrypted_data`に暗号化して入れる。平文の列は暗号化の導入前の注文だけが使う
+- `status_history`: ステータス変更の監査ログ。備考と受取金額は`encrypted_data`に入れる
 - `users`: ログインしたユーザー。`(issuer, subject)`で識別し、メールアドレスでは識別しない
-- `invitations`: 招待したメールアドレスと、それでログインしたユーザー（初回ログイン時に紐づく）
+- `invitations`: 店舗への招待。初回ログインで`user_id`が紐づき、以後は店舗での役割（`admin`, `member`）を表す
 - `sessions`: ログインセッション（IDのハッシュ、ユーザー、有効期限）
+
+`api/db/accounts.sql`にログイン関連の`users`と`sessions`、`api/db/store.sql`に残りの表を置く。店舗の表は1店舗分で、テナントを表す列は持たない。
+
+既存のDBには`api/db/migrations/`のSQLを番号順に手動で適用する（`accounts.sql`と`store.sql`は新規作成時のみ実行される）。店舗ごとにスキーマを分けるプラグインが適用先を決められるように、ファイル名は`NNN_accounts_*.sql`か`NNN_store_*.sql`とし、1つのファイルで両方の表を変えない。
 
 ## 環境変数
 
@@ -150,10 +164,20 @@ DB_NAME=pindeli
 
 - **OIDC認証（必須）**: 外部IdPでログインする（標準はGoogle）。`OIDC_ENABLED=true`でないとログインできない
 - **IdPの切り替え**: 標準のOIDC（discovery、認可コードフロー + PKCE）だけを使うため、`OIDC_*`環境変数の変更だけで切り替えられる（`email_verified`を返すIdPが必要）。IdP固有の処理は入れない
-- **招待制**: 管理者が`members.html`でメールアドレスを登録した人だけがログインできる。招待メールは送らない。削除するとセッションも終了する
-- **管理者**: 環境変数`ADMIN_EMAILS`で指定する。招待と削除ができるのは管理者だけ
+- **招待制**: 店舗の管理者が`members.html`でメールアドレスを登録した人だけがログインできる。招待メールは送らない。所属する店舗がなくなるとセッションも終了する
+- **管理者**: 環境変数`ADMIN_EMAILS`の人は招待なしで管理者になる。招待で管理者にすることもできる
 - **セッション**: アプリ独自のセッションを`sessions`テーブルに持つ（7日間）。IDはHttpOnly Cookieに、DBにはハッシュだけを保存する。IdPのトークンは保存しない
 - **CSRF**: CSRFトークンはCookieとヘッダーの一致で検証する
+
+### 注文の暗号化
+
+運営者にも注文の内容が読めないように、ブラウザで暗号化してから送る（`web/src/lib/crypto.ts`）。
+
+- **店舗キー**: 店舗ごとに自動生成する24文字のコード。HKDFでAES-256-GCMの鍵とキーIDを導出し、サーバーにはキーIDだけを登録する。人が決めるパスワードはサーバー側で総当たりできるため使わない
+- **端末**: 取り出せない形の鍵をIndexedDBに保存するので、入力は端末ごとに一度だけ。メンバー用リンクはURLの`#`以降にコードを入れるため、サーバーには送られない
+- **IV**: 注文1件または履歴1件を丸ごと1回で暗号化し、毎回新しいIVを使う。項目ごとに分けて同じIVを使ってはいけない
+- **紛失**: すべての端末と控えを失うと復元できない
+- **守れない範囲**: ステータス、日時、注文の件数はサーバーに見える。Google Mapsには地図の座標と住所が送られる。配信するJavaScript自体を運営者が書き換える攻撃は防げない
 
 ### Googleログインの設定
 
@@ -172,10 +196,10 @@ DB_NAME=pindeli
    ADMIN_EMAILS=owner@example.com
    ```
 
-3. 既存のDBには`users`、`invitations`、`sessions`テーブルを追加する（新規のDBでは不要）
+3. 既存のDBには003以降のマイグレーションを番号順に適用する（新規のDBでは不要）
 
    ```bash
-   docker compose exec -T db psql -U postgres -d pindeli < db/migrations/003_add_login_tables.sql
+   cat api/db/migrations/00[34]_*.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d pindeli
    ```
 
 4. APIを作り直す: `docker compose up -d api`

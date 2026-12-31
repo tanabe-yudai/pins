@@ -7,7 +7,6 @@ export interface User {
   sub: string;
   email: string;
   name: string | null;
-  role: 'admin' | 'member';
 }
 
 /**

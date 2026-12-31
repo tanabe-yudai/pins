@@ -22,6 +22,9 @@ RUN npm install --only=production
 
 COPY --from=builder /app/dist ./dist
 
+# For plugins that create stores at runtime
+COPY db ./db
+
 EXPOSE 3001
 
 CMD ["npm", "start"]

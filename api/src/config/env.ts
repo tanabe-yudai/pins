@@ -9,6 +9,8 @@ export const env = {
   port: parseInt(process.env.PORT || '3001', 10),
   /** Reverse proxies in front of the API, needed to tell clients apart by IP address */
   trustProxyHops: parseInt(process.env.TRUST_PROXY_HOPS || '0', 10),
+  /** Modules with plugins (see plugin.ts) */
+  pluginPaths: (process.env.PLUGIN_PATH || '').split(',').filter(Boolean),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
 
   /** Administrators: they can always log in, and they invite the other members */

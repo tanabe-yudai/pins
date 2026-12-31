@@ -5,12 +5,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
 import { CSRF_TOKEN_COOKIE, SESSION_COOKIE, getSessionUser } from '../services/session';
-import { CurrentUser } from '../types';
+import { User } from '../types';
 import { asyncHandler } from '../utils/asyncHandler';
 
 declare module 'express-serve-static-core' {
   interface Request {
-    user?: CurrentUser;
+    user?: User;
   }
 }
 
@@ -43,16 +43,6 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
 
   const hasSession = Boolean(req.cookies?.[SESSION_COOKIE]);
   next(new AppError(hasSession ? 'セッションが無効または期限切れです' : '認証が必要です', 401));
-}
-
-/**
- * Let only administrators through
- */
-export function requireAdmin(req: Request, _res: Response, next: NextFunction): void {
-  if (req.user?.role !== 'admin') {
-    return next(new AppError('管理者だけが利用できます', 403));
-  }
-  next();
 }
 
 /**

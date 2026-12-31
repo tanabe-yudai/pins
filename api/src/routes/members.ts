@@ -1,20 +1,17 @@
 /**
- * Members: who is invited to the app. For administrators only.
+ * Members: who is invited to the store. For administrators only.
  */
 import { Router } from 'express';
 import { env } from '../config/env';
-import { requireAdmin } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 import { validateId, validateInvitation } from '../middleware/validators';
 import * as invitations from '../repositories/invitations';
-import { CurrentUser } from '../types';
+import { User } from '../types';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
 
-router.use(requireAdmin);
-
-/** GET /members - Administrators (from ADMIN_EMAILS) and invited members */
+/** GET /members - Administrators from ADMIN_EMAILS, and invited members */
 router.get(
   '/',
   asyncHandler(async (_req, res) => {
@@ -27,11 +24,11 @@ router.post(
   '/',
   validateInvitation,
   asyncHandler(async (req, res) => {
-    const { email } = req.body;
-    const { id } = req.user as CurrentUser; // set, because requireAdmin has passed
+    const { email, role } = req.body;
+    const { id } = req.user as User; // set, because requireAdmin has passed
     const invitation = env.adminEmails.includes(email)
       ? null
-      : await invitations.createInvitation(email, id);
+      : await invitations.createInvitation(email, role, id);
     if (!invitation) {
       throw new AppError('このメールアドレスは登録済みです', 409);
     }
@@ -39,14 +36,18 @@ router.post(
   })
 );
 
-/** DELETE /members/:id - Cancel an invitation, and log the member out */
+/**
+ * DELETE /members/:id - Cancel an invitation, which ends the membership.
+ * Not one's own, so that a store always keeps an administrator.
+ */
 router.delete(
   '/:id',
   validateId,
   asyncHandler(async (req, res) => {
-    const invitation = await invitations.deleteInvitation(req.params.id);
+    const { id } = req.user as User; // set, because requireAdmin has passed
+    const invitation = await invitations.deleteInvitation(req.params.id, id);
     if (!invitation) {
-      throw new AppError('メンバーが見つかりません', 404);
+      throw new AppError('メンバーが見つからないか、自分自身のため削除できません', 404);
     }
     res.json({ message: 'メンバーを削除しました', id: invitation.id });
   })

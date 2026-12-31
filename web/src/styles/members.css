@@ -61,3 +61,15 @@
   cursor: pointer;
   white-space: nowrap;
 }
+
+.invite-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.invite-check input {
+  flex: none;
+  width: auto;
+}

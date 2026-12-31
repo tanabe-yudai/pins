@@ -178,6 +178,11 @@ docker compose -f docker-compose.prod.yml up -d --build
 | ---- | --------- | ---- |
 | `GOOGLE_MAPS_API_KEY` | （空） | Google Maps APIキー。ビルド時に `VITE_GOOGLE_MAPS_API_KEY` を渡した場合はそちらを使う |
 | `API_UPSTREAM` | api:3001 | APIの `ホスト:ポート` |
+| `PLUGIN_SCRIPT` | （空） | 画面用プラグインのURLパス（カンマ区切り） |
+
+### プラグイン
+
+このアプリのコードを変えずに、機能を追加できます。API用のプラグインは `PLUGIN_PATH` に、画面用のプラグイン（ESモジュール）は `PLUGIN_SCRIPT` に指定します。どちらもカンマ区切りで複数指定できます。拡張点の説明は [`api/src/plugin.ts`](api/src/plugin.ts) と [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts) にあります。
 
 UIテキストは全て環境変数でカスタマイズ可能です。詳細は `.env.example` を参照してください。
 

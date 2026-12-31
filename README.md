@@ -178,6 +178,11 @@ Publishing a release makes GitHub Actions build `ghcr.io/tanabe-yudai/pins-api` 
 | -------- | ------- | ----------- |
 | `GOOGLE_MAPS_API_KEY` | (empty) | Google Maps API Key. `VITE_GOOGLE_MAPS_API_KEY` wins if it was given at build time |
 | `API_UPSTREAM` | api:3001 | `host:port` of the API |
+| `PLUGIN_SCRIPT` | (empty) | URL paths of web plugins, separated by commas |
+
+### Plugins
+
+Features outside this app can be added without changing its code. A plugin for the API is a module named in `PLUGIN_PATH`, and a plugin for the pages is an ES module named in `PLUGIN_SCRIPT`. Both accept several plugins, separated by commas. The extension points are documented in [`api/src/plugin.ts`](api/src/plugin.ts) and [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts).
 
 All UI text can be customized via environment variables. See `.env.example` for details.
 

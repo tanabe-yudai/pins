@@ -5,9 +5,12 @@
 import { CookieOptions, Request, Router } from 'express';
 import { env } from '../config/env';
 import { AppError } from '../middleware/errorHandler';
+import { plugins } from '../plugin';
 import { saveLoginUser } from '../repositories/users';
+import { joinStore } from '../services/access';
 import { LoginChecks, finishLogin, isOIDCEnabled, startLogin } from '../services/oidc';
 import { SESSION_COOKIE, endSession, startSession } from '../services/session';
+import { User } from '../types';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
@@ -29,6 +32,13 @@ function readLoginChecks(req: Request): LoginChecks | null {
   } catch {
     return null;
   }
+}
+
+/** Whether someone who has logged in at the IdP may use the app */
+function admit(user: User): Promise<boolean> {
+  const join = (): Promise<boolean> => joinStore(user);
+  const admitLogin = plugins.find(plugin => plugin.admitLogin)?.admitLogin;
+  return admitLogin ? admitLogin(user, join) : join();
 }
 
 /** The login page, showing a message */
@@ -75,7 +85,7 @@ router.get(
     try {
       const { issuer, idpUser } = await finishLogin(req.originalUrl, checks);
       // An unverified address may belong to someone else
-      const user = idpUser.emailVerified ? await saveLoginUser(issuer, idpUser) : null;
+      const user = idpUser.emailVerified ? await saveLoginUser(issuer, idpUser, admit) : null;
       if (!user) {
         return res.redirect(
           loginPageUrl('このアカウントは招待されていません。管理者に招待を依頼してください')
@@ -117,8 +127,8 @@ router.get('/me', (req, res) => {
     throw new AppError('認証が必要です', 401);
   }
 
-  const { sub, email, name, role } = req.user;
-  res.json({ user: { sub, email, name, role } });
+  const { sub, email, name } = req.user;
+  res.json({ user: { sub, email, name } });
 });
 
 export default router;

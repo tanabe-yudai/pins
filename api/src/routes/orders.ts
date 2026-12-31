@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import { AppError } from '../middleware/errorHandler';
-import { validateOrder, validateStatus, validateId } from '../middleware/validators';
+import { requireStoreKey } from '../middleware/store';
+import {
+  validateEncryptedOrder,
+  validateEncryption,
+  validateId,
+  validateStatus,
+} from '../middleware/validators';
 import * as orders from '../repositories/orders';
 import { asyncHandler } from '../utils/asyncHandler';
 
@@ -34,7 +40,8 @@ router.get(
 /** POST /orders - Create an order */
 router.post(
   '/',
-  validateOrder,
+  requireStoreKey,
+  validateEncryptedOrder,
   asyncHandler(async (req, res) => {
     res.status(201).json(await orders.createOrder(req.body));
   })
@@ -44,18 +51,36 @@ router.post(
 router.patch(
   '/:id/status',
   validateId,
+  requireStoreKey,
   validateStatus,
   asyncHandler(async (req, res) => {
     res.json(orNotFound(await orders.updateOrderStatus(req.params.id, req.body)));
   })
 );
 
-/** PUT /orders/:id - Update order fields */
+/** PUT /orders/:id - Replace the order contents */
 router.put(
   '/:id',
   validateId,
+  requireStoreKey,
+  validateEncryptedOrder,
   asyncHandler(async (req, res) => {
     res.json(orNotFound(await orders.updateOrder(req.params.id, req.body)));
+  })
+);
+
+/** PUT /orders/:id/encryption - Encrypt an order that was created before encryption */
+router.put(
+  '/:id/encryption',
+  validateId,
+  requireStoreKey,
+  validateEncryption,
+  asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    if (!(await orders.encryptOrder(id, req.body))) {
+      throw new AppError('案件が見つかりません', 404);
+    }
+    res.json({ id: parseInt(id, 10) });
   })
 );
 

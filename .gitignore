@@ -26,3 +26,6 @@ build/
 # Logs
 logs/
 *.log
+
+# Plugins that are not part of this app
+api/plugins/

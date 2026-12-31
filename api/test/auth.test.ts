@@ -53,7 +53,11 @@ describe('auth API', () => {
 
     const me = await client.request('GET', '/auth/me');
     assert.deepEqual(me.body, {
-      user: { sub: 'sub-taro', email: 'taro@example.com', name: 'Name taro', role: 'member' },
+      user: {
+        sub: 'sub-taro',
+        email: 'taro@example.com',
+        name: 'Name taro',
+      },
     });
 
     const replay = await client.request('GET', callbackPath);

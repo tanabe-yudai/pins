@@ -1,6 +1,5 @@
 import 'dotenv/config';
-import { PoolClient } from 'pg';
-import pool from './config/database';
+import db from './config/database';
 import { OrderStatus } from './types';
 
 interface SeedOrder {
@@ -15,10 +14,8 @@ interface SeedOrder {
 }
 
 async function seed(): Promise<void> {
-  let client: PoolClient | null = null;
   try {
     console.log('Starting seed...');
-    client = await pool.connect();
 
     // Sample orders
     const orders: SeedOrder[] = [
@@ -55,7 +52,7 @@ async function seed(): Promise<void> {
     ];
 
     for (const order of orders) {
-      const result = await client.query<{ id: number }>(
+      const result = await db.query<{ id: number }>(
         `INSERT INTO orders (address, lat, lng, amount, eta, duration, status, note)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING *`,
@@ -74,14 +71,14 @@ async function seed(): Promise<void> {
       const orderId = result.rows[0].id;
 
       // Add status history
-      await client.query(
+      await db.query(
         `INSERT INTO status_history (order_id, status, note)
          VALUES ($1, 'pending', 'Order created')`,
         [orderId]
       );
 
       if (order.status === 'delivering' || order.status === 'delivered') {
-        await client.query(
+        await db.query(
           `INSERT INTO status_history (order_id, status, note, changed_at)
            VALUES ($1, 'delivering', 'Out for delivery', NOW() - INTERVAL '10 minutes')`,
           [orderId]
@@ -89,7 +86,7 @@ async function seed(): Promise<void> {
       }
 
       if (order.status === 'delivered') {
-        await client.query(
+        await db.query(
           `INSERT INTO status_history (order_id, status, note, changed_at)
            VALUES ($1, 'delivered', 'Delivered successfully', NOW() - INTERVAL '5 minutes')`,
           [orderId]
@@ -104,10 +101,7 @@ async function seed(): Promise<void> {
     console.error('Error seeding database:', error);
     throw error;
   } finally {
-    if (client) {
-      client.release();
-    }
-    await pool.end();
+    await db.end();
   }
 }
 

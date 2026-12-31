@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Client } from 'pg';
 
-const DB_DIR = path.resolve(__dirname, '../../../db');
+const DB_DIR = path.resolve(__dirname, '../../db');
 
 const connection = {
   host: process.env.DB_HOST || 'localhost',
@@ -31,7 +31,9 @@ export async function createTestDatabase(): Promise<{ drop: () => Promise<void> 
     await client.query(`CREATE DATABASE ${name}`);
   });
   await withClient(name, async client => {
-    await client.query(fs.readFileSync(path.join(DB_DIR, 'init.sql'), 'utf8'));
+    for (const file of ['accounts.sql', 'store.sql']) {
+      await client.query(fs.readFileSync(path.join(DB_DIR, file), 'utf8'));
+    }
   });
 
   process.env.DB_HOST = connection.host;

@@ -29,7 +29,7 @@ function createMemberRow(member: Member): HTMLLIElement {
   button.className = 'btn-remove';
   button.textContent = '削除';
   button.addEventListener('click', () => removeMember(member));
-  return createRow(member.email, button);
+  return createRow(member.role === 'admin' ? `${member.email}（管理者）` : member.email, button);
 }
 
 async function loadMembers(): Promise<void> {
@@ -62,12 +62,14 @@ async function removeMember(member: Member): Promise<void> {
 async function handleInvite(e: Event): Promise<void> {
   e.preventDefault();
   const input = getElementById<HTMLInputElement>('email');
+  const asAdmin = getElementById<HTMLInputElement>('asAdmin');
   const button = getElementById<HTMLButtonElement>('inviteBtn');
 
   button.disabled = true;
   try {
-    const member = await api.inviteMember(input.value);
+    const member = await api.inviteMember(input.value, asAdmin.checked ? 'admin' : 'member');
     input.value = '';
+    asAdmin.checked = false;
     toast.success(`${member.email} を招待しました`);
     await loadMembers();
   } catch (error) {
@@ -78,7 +80,7 @@ async function handleInvite(e: Event): Promise<void> {
 }
 
 async function init(): Promise<void> {
-  await initPage('メンバー');
+  await initPage('メンバー', { needsStoreKey: false });
   getElementById('inviteForm').addEventListener('submit', handleInvite);
   await loadMembers();
 }

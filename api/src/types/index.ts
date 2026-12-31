@@ -9,27 +9,33 @@
 /** Order status enum */
 export type OrderStatus = 'pending' | 'delivering' | 'delivered' | 'completed';
 
-/** Order entity from database */
+/**
+ * Order entity from database.
+ * The contents are in encrypted_data, which only browsers with the store key can read.
+ * The nullable plaintext fields are only set on orders created before encryption.
+ */
 export interface Order {
   id: number;
+  encrypted_data: string | null;
   customer_name: string | null;
-  address: string;
-  lat: number;
-  lng: number;
+  address: string | null;
+  lat: string | null;
+  lng: string | null;
   amount: number | null;
   eta: Date | null;
   duration: number | null;
-  status: OrderStatus;
   note: string | null;
+  status: OrderStatus;
   created_at: Date;
   updated_at: Date;
 }
 
-/** Status history entry */
+/** Status history entry; note and received_amount are plaintext from before encryption */
 export interface StatusHistory {
   id: number;
   order_id: number;
   status: OrderStatus;
+  encrypted_data: string | null;
   note: string | null;
   received_amount: number | null;
   changed_at: Date;
@@ -44,35 +50,21 @@ export interface OrderWithHistory extends Order {
 // API Request/Response Types
 // ========================================
 
-/** Request to create a new order */
-export interface CreateOrderRequest {
-  customer_name?: string | null;
-  address: string;
-  lat: number;
-  lng: number;
-  amount?: number | null;
-  eta?: string | null;
-  duration?: number | null;
-  note?: string | null;
-}
-
-/** Request to update an existing order */
-export interface UpdateOrderRequest {
-  customer_name?: string | null;
-  address?: string;
-  lat?: number;
-  lng?: number;
-  amount?: number | null;
-  eta?: string | null;
-  duration?: number | null;
-  note?: string | null;
+/** Request to create an order or replace its contents */
+export interface OrderContentsRequest {
+  encrypted_data: string;
 }
 
 /** Request to update order status */
 export interface UpdateStatusRequest {
   status: OrderStatus;
-  note?: string | null;
-  received_amount?: number | null;
+  encrypted_data?: string | null;
+}
+
+/** Request to replace the plaintext of an old order with encrypted data */
+export interface EncryptOrderRequest {
+  encrypted_data: string;
+  history: { id: number; encrypted_data: string }[];
 }
 
 /** Geocoding result */
@@ -120,22 +112,19 @@ export type Role = 'admin' | 'member';
 /** A user in our database */
 export interface User {
   id: number;
-  /** The user's ID at the IdP */
+  /** The IdP that the user logs in at */
+  issuer: string;
+  /** The user's ID there */
   sub: string;
   email: string;
   name: string | null;
-  invited: boolean;
 }
 
-/** The user of a request */
-export interface CurrentUser extends User {
-  role: Role;
-}
-
-/** An email that may log in, and the user who has done so */
+/** An email that may log in, and the user who has logged in with it */
 export interface Invitation {
   id: number;
   email: string;
+  role: Role;
   user_id: number | null;
   invited_by: number;
   created_at: Date;
