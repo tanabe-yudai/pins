@@ -13,14 +13,13 @@ Pins is a lightweight web app that pins delivery destinations on a map and visua
 - 📊 **Status Management**: 4-stage status flow: Pending → Delivering → Delivered → Completed
 - 🗺️ **Navigation Integration**: Launch Google Maps navigation with one tap
 - 📍 **Current Location**: Display current location on map using GPS
-- 🔒 **Auto HTTPS**: Automatic SSL certificate acquisition and renewal with Let's Encrypt
 
 ## Tech Stack
 
 - **Frontend**: TypeScript, HTML, CSS, Google Maps JavaScript API
 - **Backend**: Node.js, Express, TypeScript
 - **Database**: PostgreSQL
-- **Infrastructure**: Docker, Docker Compose, nginx-proxy, Let's Encrypt
+- **Infrastructure**: Docker, nginx (Docker Compose for development)
 
 ## Quick Start (Development)
 
@@ -72,64 +71,9 @@ docker compose up -d
 
 On Linux, Docker creates `api/node_modules` and `web/node_modules` as root. Change their owner with `sudo chown` before you run `npm install` without Docker.
 
-## Production Deployment
+## Running on Your Own Server
 
-Production environment includes automatic HTTPS with Let's Encrypt.
-
-### 1. Prepare Server
-
-```bash
-# Create VM instance (Ubuntu 22.04 recommended)
-# Install Docker & Docker Compose
-
-# Clone repository
-git clone https://github.com/tanabe-yudai/pins.git
-cd pins
-```
-
-### 2. Configure Environment Variables
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` file:
-
-```bash
-# Required: Domain and SSL configuration
-DOMAIN=your-domain.com
-SSL_EMAIL=admin@your-domain.com
-
-# Required: Google Maps API Key
-VITE_GOOGLE_MAPS_API_KEY=your-api-key
-
-# Required: Database (use a strong password for production)
-DB_PASSWORD=secure-random-password
-
-# Required: Login (example for Google)
-OIDC_ISSUER_URL=https://accounts.google.com
-OIDC_CLIENT_ID=your-oidc-client-id
-OIDC_CLIENT_SECRET=your-oidc-client-secret
-ADMIN_EMAILS=owner@example.com
-```
-
-### 3. Configure DNS
-
-Point your domain's A record to your server's IP address.
-
-### 4. Start Application
-
-```bash
-docker compose -f docker-compose.prod.yml up -d --build
-```
-
-On first startup, Let's Encrypt will automatically obtain SSL certificates (1-2 minutes).
-
-### Supported Deployment Targets
-
-- **GCP Compute Engine**: VM instance ($7-20/month)
-- **AWS EC2**: VM instance
-- **DigitalOcean Droplets**: Simple VM service
+Use the prebuilt images with your own HTTPS reverse proxy and PostgreSQL. See [Prebuilt Images](#prebuilt-images).
 
 ## Usage
 
@@ -180,18 +124,9 @@ The app can also keep a record of visits instead of deliveries. An administrator
 
 ## Environment Variables
 
-### Required
-
-| Variable | Description |
-| -------- | ----------- |
-| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps API Key (production only) |
-| `DOMAIN` | Production domain (production only) |
-| `SSL_EMAIL` | Let's Encrypt notification email (production only) |
-
-### Optional
-
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
+| `VITE_GOOGLE_MAPS_API_KEY` | (empty) | Google Maps API Key. Without one, the development server shows OpenStreetMap |
 | `VITE_SITE_TITLE` | Pins | Site title |
 | `VITE_SITE_TITLE_ICON` | 📍 | Site icon |
 | `DB_USER` | postgres | Database user |
@@ -209,7 +144,23 @@ Publishing a release makes GitHub Actions build `ghcr.io/tanabe-yudai/pins-api` 
 | `API_UPSTREAM` | api:3001 | `host:port` of the API |
 | `PLUGIN_SCRIPT` | (empty) | URL paths of web plugins, separated by commas |
 
-`pins-api` runs with `NODE_ENV=production`, so its session and CSRF cookies have the `Secure` attribute. Browsers do not send them over plain HTTP, so login fails unless the app is served over HTTPS.
+`pins-api` reads these variables:
+
+| Variable | Example | Description |
+| -------- | ------- | ----------- |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | db, 5432, pins, (secret), pins | The PostgreSQL database |
+| `OIDC_ENABLED` | true | Must be `true`. Nobody can log in without it |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | https://accounts.google.com | The IdP. See `.env.example` |
+| `OIDC_CALLBACK_URL` | https://pins.example.com/api/auth/oidc/callback | Also register it at the IdP as a redirect URI |
+| `FRONTEND_URL` | https://pins.example.com | The URL that users open |
+| `ADMIN_EMAILS` | owner@example.com | Administrators, separated by commas |
+| `TRUST_PROXY_HOPS` | 2 | Proxies in front of the API: your reverse proxy and `pins-web` |
+| `PLUGIN_PATH` | (empty) | Modules with API plugins, separated by commas |
+
+You also need:
+
+- **PostgreSQL 15**: Create the tables in an empty database with [`api/db/accounts.sql`](api/db/accounts.sql), then [`api/db/store.sql`](api/db/store.sql). When you update, apply the files that were added to [`api/db/migrations/`](api/db/migrations/) since your version, in order.
+- **An HTTPS reverse proxy**: It sends every request to port 80 of `pins-web`, which sends `/api/` on to `pins-api`. `pins-api` runs with `NODE_ENV=production`, so its session and CSRF cookies have the `Secure` attribute. Browsers do not send them over plain HTTP, so login fails unless the app is served over HTTPS. The encryption of orders in the browser needs HTTPS too.
 
 ### Plugins
 
