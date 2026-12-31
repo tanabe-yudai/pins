@@ -184,6 +184,8 @@ Publishing a release makes GitHub Actions build `ghcr.io/tanabe-yudai/pins-api` 
 
 Features outside this app can be added without changing its code. A plugin for the API is a module named in `PLUGIN_PATH`, and a plugin for the pages is an ES module named in `PLUGIN_SCRIPT`. Both accept several plugins, separated by commas. The extension points are documented in [`api/src/plugin.ts`](api/src/plugin.ts) and [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts).
 
+The map is a plugin too: [`googleMaps.ts`](web/src/plugins/googleMaps.ts) comes with the app, and a plugin with a `map` replaces it. Another map service must also be allowed in the Content Security Policy of [`nginx.conf`](web/nginx.conf).
+
 All UI text can be customized via environment variables. See `.env.example` for details.
 
 ## Development

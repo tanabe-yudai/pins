@@ -1,7 +1,8 @@
 /**
  * Orders list page (orders.html)
  */
-import { initMap, createOrderMarker, createOrderInfoWindow, fitMapBounds } from '../lib/googleMap';
+import { initMap, createOrderMarker, createOrderPopup } from '../lib/map';
+import type { MapMarker, MapView } from '../lib/plugin';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById, formatCurrency, formatDate, showEmptyState } from '../lib/utils';
@@ -12,10 +13,10 @@ import { initPage } from '../lib/page';
 import type { Order } from '../types';
 
 // State
-let map: google.maps.Map;
+let map: MapView;
 let allOrders: Order[] = [];
 let currentFilter: string = 'all';
-let markers: google.maps.Marker[] = [];
+let markers: MapMarker[] = [];
 
 /**
  * Load orders from API
@@ -108,7 +109,7 @@ function displayOrders(): void {
  */
 function displayMap(): void {
   // Clear existing markers
-  markers.forEach(marker => marker.setMap(null));
+  markers.forEach(marker => marker.remove());
   markers = [];
 
   const filteredOrders = getFilteredOrders();
@@ -116,24 +117,14 @@ function displayMap(): void {
   // Add markers for each order
   filteredOrders.forEach(order => {
     const marker = createOrderMarker(order, map);
-
-    const infoWindow = new google.maps.InfoWindow({
-      content: createOrderInfoWindow(order, {
-        onDetailClick: () => goToDetail(String(order.id)),
-      }),
-    });
-
-    marker.addListener('click', () => {
-      infoWindow.open(map, marker);
-    });
-
+    const popup = createOrderPopup(order, { onDetailClick: () => goToDetail(String(order.id)) });
+    marker.addPopup(popup, 'on-click');
     markers.push(marker);
   });
 
-  // Fit bounds to show all markers
+  // Show all markers
   if (markers.length > 0) {
-    const positions = filteredOrders.map(order => ({ lat: order.lat, lng: order.lng }));
-    fitMapBounds(map, positions);
+    map.showAll(filteredOrders.map(order => ({ lat: order.lat, lng: order.lng })));
   }
 }
 

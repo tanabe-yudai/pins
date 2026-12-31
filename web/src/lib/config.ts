@@ -24,14 +24,6 @@ export function getRuntimeConfig(): Promise<RuntimeConfig> {
   return runtimeConfig;
 }
 
-/**
- * Google Maps API key: built into the page, or else from the runtime settings
- */
-export async function getGoogleMapsApiKey(): Promise<string> {
-  const builtIn = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-  return builtIn || ((await getRuntimeConfig()).googleMapsApiKey ?? '');
-}
-
 /** Default map center (Tokyo) */
 export const DEFAULT_MAP_CENTER = { lat: 35.6762, lng: 139.6503 };
 

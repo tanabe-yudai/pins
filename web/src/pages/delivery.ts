@@ -3,15 +3,10 @@
  * Requires authentication
  */
 import * as api from '../lib/api';
+import { openNavigation } from '../lib/map';
 import { toast } from '../lib/toast';
 import { sortOrders } from '../lib/orders';
-import {
-  getElementById,
-  openNavigation,
-  formatCurrency,
-  formatDate,
-  showEmptyState,
-} from '../lib/utils';
+import { getElementById, formatCurrency, formatDate, showEmptyState } from '../lib/utils';
 import { APP_LABELS, STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
 import { initPage } from '../lib/page';
