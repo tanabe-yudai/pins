@@ -1,178 +1,236 @@
 # 📍 Pins
 
-[![ja](https://img.shields.io/badge/lang-ja-red.svg)](README.ja.md)
+[![English](https://img.shields.io/badge/lang-en-blue.svg)](README.en.md)
 
-Pins is a lightweight web app that pins delivery destinations on a map and visualizes delivery status in real-time.
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/tanabe-yudai/pins?include_prereleases)](https://github.com/tanabe-yudai/pins/releases)
+![Node.js 26](https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white)
+![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Express 4](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![Google Maps](https://img.shields.io/badge/Google%20Maps-4285F4?logo=googlemaps&logoColor=white)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/tanabe-yudai)
 
-## Features
+Pins は、出前の配達先や訪問先を地図にピン留めして、状況をチームで共有する軽量な Web アプリです。登録した内容はブラウザで暗号化して保存します。自分のサーバーで動かせます。
 
-- 🗺️ **Map-based Delivery Management**: Visualize delivery destinations using Google Maps
-- 📍 **Geocoding Support**: Automatically get coordinates from address input (Google Maps Geocoding API)
-- 📱 **Mobile-friendly**: Delivery staff can easily update status from smartphones
-- 🚚 **Real-time Updates**: Track delivery status in real-time
-- 📊 **Status Management**: 4-stage status flow: Pending → Delivering → Delivered → Completed
-- 🗺️ **Navigation Integration**: Launch Google Maps navigation with one tap
-- 📍 **Current Location**: Display current location on map using GPS
+## 特徴
 
-## Tech Stack
+- 🗺️ **地図にピン留め**: 地図をクリックして場所を決めると、住所が自動で入ります（Google Maps）
+- 🔒 **ブラウザで暗号化**: お客様名、住所、位置、金額、備考などを、店舗キーでブラウザが暗号化してから送ります。運営者にも中身は読めません（範囲は[注文の暗号化](#注文の暗号化)を参照）
+- 👥 **招待制のログイン**: OIDC（Google など）でログインします。管理者が招待した人だけが使えます
+- 🚚 **配達と訪問記録**: 店舗ごとに用途を選びます。配達は4段階のステータスで管理し、訪問記録は訪問日、担当者、メモを何度でも残せます
+- 📱 **スマホ対応**: 配達員がスマートフォンからステータスを更新し、ワンタップでナビを起動できます。一覧は30秒ごとに自動で更新されます
+- 🧩 **プラグイン**: このアプリのコードを変えずに、地図や住所の検索、用途を差し替えたり足したりできます
 
-- **Frontend**: TypeScript, HTML, CSS, Google Maps JavaScript API
+## 技術スタック
+
+- **Frontend**: TypeScript, Vite, HTML, CSS, Google Maps JavaScript API
 - **Backend**: Node.js, Express, TypeScript
 - **Database**: PostgreSQL
-- **Infrastructure**: Docker, nginx (Docker Compose for development)
+- **認証**: OIDC（認可コードフロー + PKCE）
+- **Infrastructure**: Docker, nginx（開発環境は Docker Compose）
 
-## Quick Start (Development)
+## クイックスタート（開発環境）
 
-### Prerequisites
+### 前提条件
 
 - Docker
-- Docker Compose 2.24 or later
+- Docker Compose 2.24以降
 
-### Setup
+### セットアップ
 
 ```bash
-# Clone repository
+# リポジトリをクローン
 git clone https://github.com/tanabe-yudai/pins.git
 cd pins
 
-# Start development environment (the first start takes a few minutes for npm install)
+# 開発環境を起動（初回はnpm installのため数分かかります）
 docker compose up -d
 
-# Seed sample data (optional)
+# サンプルデータを投入（オプション）
 docker compose exec api npm run seed
 ```
 
-Access the application:
+アプリケーションにアクセス:
 
 - Web UI: <http://localhost:3000>
 - API: <http://localhost:3001>
 
-Log in with a test account of the login server that comes with the development environment. The password of both is `password`.
+ログインには、開発専用のログインサーバーのテスト用アカウントを使います。パスワードはどちらも `password` です。
 
-| Email | Role |
-| ----- | ---- |
-| `owner@example.com` | Administrator |
-| `staff@example.com` | Can log in after the administrator invites them on the members page (メンバー) |
+| メールアドレス | 役割 |
+| ------------- | ---- |
+| `owner@example.com` | 管理者 |
+| `staff@example.com` | 管理者が「メンバー」画面で招待するとログインできる |
 
-The first login as `owner@example.com` shows the store key, only once. Write it down: another browser needs it.
+最初に `owner@example.com` でログインすると、店舗キーが一度だけ表示されます。別のブラウザで使うときに必要なので控えてください。
 
-To change settings, create `.env` with `cp .env.example .env`, and apply it with `docker compose up -d`.
+設定を変えるときは `cp .env.example .env` で `.env` を作り、`docker compose up -d` で反映します。
 
-- **Map**: While `VITE_GOOGLE_MAPS_API_KEY` is empty, the development server shows OpenStreetMap instead.
-- **Login**: Set `OIDC_*` and `ADMIN_EMAILS` to use a real IdP such as Google. If an older `.env` still has them and you want the test accounts, remove those lines.
-- **Test accounts**: Add more in [`dev/dex.yaml`](dev/dex.yaml), and apply them with `docker compose restart idp`.
+- **地図**: `VITE_GOOGLE_MAPS_API_KEY` が空の間は、代わりにOpenStreetMapを表示します（開発サーバーのみ）。
+- **ログイン**: `OIDC_*` と `ADMIN_EMAILS` を設定すると、Googleなど実際のIdPを使います。以前の `.env` にこれらが残っていて、テスト用アカウントを使いたい場合は、その行を消してください。
+- **テスト用アカウント**: [`dev/dex.yaml`](dev/dex.yaml) で追加できます。`docker compose restart idp` で反映します。
 
-To start over, or if containers of an older version are left, run the following. **It deletes the local database.**
+Linuxでは、Dockerが `api/node_modules` と `web/node_modules` をroot所有で作ります。Dockerを使わずに `npm install` する前に、`sudo chown` で所有者を変えてください。
+
+### 更新するとき
+
+```bash
+git pull
+docker compose up -d
+```
+
+データは消えません。新しい版で [`api/db/migrations/`](api/db/migrations/) にSQLが増えていたら、使っていた版より後のものを番号順に適用してください（手順は[ビルド済みイメージ](#ビルド済みイメージ)の PostgreSQL の項と同じです）。
+
+### データを消して最初からやり直すとき
+
+次を実行すると、**ローカルのデータベースが消えます**。普通の更新では使いません。使うのは、最初からやり直したいときと、Keycloak を使っていた頃の環境から移るときだけです。
 
 ```bash
 docker compose down -v --remove-orphans
 docker compose up -d
 ```
 
-On Linux, Docker creates `api/node_modules` and `web/node_modules` as root. Change their owner with `sudo chown` before you run `npm install` without Docker.
+## 自前のサーバーで動かす
 
-## Running on Your Own Server
+ビルド済みイメージを、自分で用意したHTTPSのリバースプロキシとPostgreSQLと組み合わせて使います。[ビルド済みイメージ](#ビルド済みイメージ)を参照してください。
 
-Use the prebuilt images with your own HTTPS reverse proxy and PostgreSQL. See [Prebuilt Images](#prebuilt-images).
+## 使い方
 
-## Usage
+### 店舗側（配達先登録）
 
-### Store Side (Register Deliveries)
+1. ブラウザでアプリにアクセスし、ログイン
+2. 「地図・登録」ページを開く
+3. 地図をクリックして配達先の位置を指定する（クリックすると住所が自動で入ります。手で直せます）。「📍 現在地」ボタンは、地図を今いる場所に動かします
+4. お客様名、金額、配達予定時刻、備考などを入力
+5. 「登録」ボタンをクリック
 
-1. Access the app in your browser
-2. Go to "Map/Register" page and enter delivery information
-3. Set address using one of three methods:
-   - **Manual Entry**: Type address directly
-   - **Map Click**: Click on map to auto-fill address
-   - **Current Location**: Click "📍 Current Location" button
-4. Enter amount, estimated delivery time, and notes
-5. Click "Register" button
+### 配達員側（ステータス更新）
 
-### Delivery Staff (Update Status)
+1. スマートフォンで `/delivery.html` にアクセス
+2. 配達案件一覧が表示される
+3. 各案件のボタンでアクション:
+   - 🚚 配達開始: ステータスを「配達中」に変更
+   - ✅ 出前済: ステータスを「配達済」に変更
+   - 🍽️ 下げ膳済: ステータスを「下げ膳済」に変更
+   - 🗺️ ナビ起動: Google Mapsでナビゲーションを開始
 
-1. Access `/delivery.html` on smartphone
-2. View list of delivery orders
-3. Use buttons for each order:
-   - 🚚 Start Delivery: Change status to "Delivering"
-   - ✅ Delivered: Change status to "Delivered"
-   - 🍽️ Completed: Change status to "Completed"
-   - 🗺️ Navigate: Open Google Maps navigation
+### 訪問記録として使う
 
-### Recording Visits
+配達のほかに、挨拶回りなどの訪問記録にも使えます。管理者が最初の設定か「メンバー」画面で、店舗の用途を「訪問記録」にします。訪問先ごとに訪問日、担当者、メモを何度でも記録でき、1件ずつ修正や削除もできます。地図と一覧には訪問回数と最終訪問日が表示されます。
 
-The app can also keep a record of visits instead of deliveries. An administrator chooses the use case of the store (訪問記録) during the first setup or on the members page (メンバー). Each place can have any number of visits with a date, a person in charge and a note. Single visits can be corrected or deleted on the detail page. The list and the map show the number of visits and the date of the last one.
+### メンバーの招待
 
-### Status Colors
+管理者は「メンバー」画面で、メールアドレスを登録してメンバーを招待します。招待メールは送られないので、本人に直接伝えてください。登録した人だけがログインできます。別の端末で使うときは、店舗キーの入力が必要です。店舗キーが表示される最初の画面で、キー入りのメンバー用リンクをコピーできます。
 
-- 🟠 Orange: Pending
-- 🔵 Blue: Delivering
-- 🟢 Green: Delivered
-- ⚪ Gray: Completed
+### ステータスの色分け
 
-## API Endpoints
+配達:
 
-| Method | Endpoint | Description |
-| ------ | -------- | ----------- |
-| GET | /api/health | Health check |
-| POST | /api/geocode | Address to coordinates |
-| GET | /api/orders | Get all orders |
-| GET | /api/orders/:id | Get order details |
-| POST | /api/orders | Create order |
-| PUT | /api/orders/:id | Update order |
-| PATCH | /api/orders/:id/status | Update status |
-| DELETE | /api/orders/:id | Delete order |
+- 🟠 オレンジ: 待機中
+- 🔵 青: 配達中
+- 🟢 緑: 配達済
+- ⚪ グレー: 下げ膳済
 
-## Environment Variables
+訪問記録:
 
-| Variable | Default | Description |
-| -------- | ------- | ----------- |
-| `VITE_GOOGLE_MAPS_API_KEY` | (empty) | Google Maps API Key. Without one, the development server shows OpenStreetMap |
-| `VITE_SITE_TITLE` | Pins | Site title |
-| `VITE_SITE_TITLE_ICON` | 📍 | Site icon |
-| `DB_USER` | postgres | Database user |
-| `DB_PASSWORD` | postgres | Database password |
-| `DB_NAME` | pins | Database name |
-| `TRUST_PROXY_HOPS` | 0 | Reverse proxies in front of the API. Needed to tell IP addresses apart for the rate limits |
+- 🟠 オレンジ: 未訪問
+- 🟢 緑: 訪問済
 
-### Prebuilt Images
+## 注文の暗号化
 
-Publishing a release makes GitHub Actions build `ghcr.io/tanabe-yudai/pins-api` and `ghcr.io/tanabe-yudai/pins-web`, tagged with the release tag. `pins-web` reads these variables at startup:
+運営者にも注文の内容が読めないように、ブラウザで暗号化してから送ります。
 
-| Variable | Default | Description |
-| -------- | ------- | ----------- |
-| `GOOGLE_MAPS_API_KEY` | (empty) | Google Maps API Key. `VITE_GOOGLE_MAPS_API_KEY` wins if it was given at build time |
-| `API_UPSTREAM` | api:3001 | `host:port` of the API |
-| `PLUGIN_SCRIPT` | (empty) | URL paths of web plugins, separated by commas |
+- **暗号化されるもの**: 案件の内容（お客様名、住所、位置、金額、配達予定時刻、備考など）と、履歴の備考や受取金額、訪問の記録
+- **サーバーから見えるもの**: ステータス、日時、案件の件数、用途
+- **Google Mapsに送られるもの**: 地図の表示とクリックした場所の住所検索のため、座標と住所が Google に送られます
+- **店舗キー**: 店舗ごとに自動で作る24文字のコードです。サーバーには鍵そのものは送られず、見分けるためのIDだけを登録します。すべての端末と控えを失うと、内容は復元できません
+- **守れないこと**: 配信される JavaScript 自体を運営者が書き換える攻撃は防げません
 
-`pins-api` reads these variables:
+## API エンドポイント
 
-| Variable | Example | Description |
-| -------- | ------- | ----------- |
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | db, 5432, pins, (secret), pins | The PostgreSQL database |
-| `OIDC_ENABLED` | true | Must be `true`. Nobody can log in without it |
-| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | https://accounts.google.com | The IdP. See `.env.example` |
-| `OIDC_CALLBACK_URL` | https://pins.example.com/api/auth/oidc/callback | Also register it at the IdP as a redirect URI |
-| `FRONTEND_URL` | https://pins.example.com | The URL that users open |
-| `ADMIN_EMAILS` | owner@example.com | Administrators, separated by commas |
-| `TRUST_PROXY_HOPS` | 2 | Proxies in front of the API: your reverse proxy and `pins-web` |
-| `PLUGIN_PATH` | (empty) | Modules with API plugins, separated by commas |
+ログインが必要です（`/api/health` と、ログインの開始・コールバックを除く）。
 
-You also need:
+| メソッド | エンドポイント | 説明 |
+| ------- | ------------- | ---- |
+| GET | /api/health | ヘルスチェック |
+| POST | /api/geocode | 住所→座標変換（OpenStreetMap Nominatim。1秒に1回まで） |
+| GET | /api/store | 店舗での役割、店舗キーのID、用途 |
+| PUT | /api/store/key | 店舗キーのIDの登録（管理者のみ、一度だけ） |
+| PUT | /api/store/use-case | 店舗の用途の変更（管理者のみ） |
+| GET | /api/orders | 全案件取得（`?history=true` で履歴も含む） |
+| GET | /api/orders/:id | 案件詳細取得（履歴を含む） |
+| POST | /api/orders | 案件作成 |
+| PUT | /api/orders/:id | 案件更新 |
+| PUT | /api/orders/:id/encryption | 暗号化の導入前の案件を暗号化 |
+| PATCH | /api/orders/:id/status | ステータス更新（履歴を記録） |
+| PUT | /api/orders/:id/history/:entryId | 履歴1件の修正（訪問記録のみ） |
+| DELETE | /api/orders/:id/history/:entryId | 履歴1件の削除（訪問記録のみ） |
+| DELETE | /api/orders/:id | 案件削除 |
+| GET | /api/members | メンバーの一覧（管理者のみ） |
+| POST | /api/members | メンバーの招待（管理者のみ） |
+| DELETE | /api/members/:id | メンバーの削除（管理者のみ） |
+| GET | /api/auth/me | ログイン中のユーザー |
+| GET | /api/auth/oidc | ログイン開始（OIDC） |
+| POST | /api/auth/logout | ログアウト |
 
-- **PostgreSQL 15**: Create the tables in an empty database with [`api/db/accounts.sql`](api/db/accounts.sql), then [`api/db/store.sql`](api/db/store.sql). When you update, apply the files that were added to [`api/db/migrations/`](api/db/migrations/) since your version, in order.
-- **An HTTPS reverse proxy**: It sends every request to port 80 of `pins-web`, which sends `/api/` on to `pins-api`. `pins-api` runs with `NODE_ENV=production`, so its session and CSRF cookies have the `Secure` attribute. Browsers do not send them over plain HTTP, so login fails unless the app is served over HTTPS. The encryption of orders in the browser needs HTTPS too.
+## 環境変数
 
-### Plugins
+| 変数 | デフォルト | 説明 |
+| ---- | --------- | ---- |
+| `VITE_GOOGLE_MAPS_API_KEY` | （空） | Google Maps APIキー。ないと開発サーバーはOpenStreetMapを表示する |
+| `VITE_SITE_TITLE` | Pins | サイトタイトル |
+| `VITE_SITE_TITLE_ICON` | 📍 | サイトアイコン |
+| `DB_USER` | postgres | DBユーザー |
+| `DB_PASSWORD` | postgres | DBパスワード |
+| `DB_NAME` | pins | DB名 |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_CALLBACK_URL` | （空） | 実際のIdPでログインするときの設定。開発環境では不要（Dexを使う）。`.env.example` を参照 |
+| `ADMIN_EMAILS` | （空） | 招待なしで管理者になる人（カンマ区切り） |
+| `TRUST_PROXY_HOPS` | 0 | APIの手前にあるリバースプロキシの数。アクセス回数の制限で接続元のIPを見分けるために使う |
 
-Features outside this app can be added without changing its code. A plugin for the API is a module named in `PLUGIN_PATH`, and a plugin for the pages is an ES module named in `PLUGIN_SCRIPT`. Both accept several plugins, separated by commas. The extension points are documented in [`api/src/plugin.ts`](api/src/plugin.ts) and [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts).
+### ビルド済みイメージ
 
-The map is a plugin too: [`googleMaps.ts`](web/src/plugins/googleMaps.ts) comes with the app, and a plugin with a `map` replaces it. Another map service must also be allowed in the Content Security Policy of [`nginx.conf`](web/nginx.conf).
+リリースを公開すると、GitHub Actions が `ghcr.io/tanabe-yudai/pins-api` と `ghcr.io/tanabe-yudai/pins-web` を作り、リリースのタグを付けます。`pins-web` は起動時に次の変数を読みます。
 
-All UI text can be customized via environment variables. See `.env.example` for details.
+| 変数 | デフォルト | 説明 |
+| ---- | --------- | ---- |
+| `GOOGLE_MAPS_API_KEY` | （空） | Google Maps APIキー。ビルド時に `VITE_GOOGLE_MAPS_API_KEY` を渡した場合はそちらを使う |
+| `API_UPSTREAM` | api:3001 | APIの `ホスト:ポート` |
+| `PLUGIN_SCRIPT` | （空） | 画面用プラグインのURLパス（カンマ区切り） |
 
-## Development
+`pins-api` は次の変数を読みます。
 
-### Local Development (Without Docker)
+| 変数 | 例 | 説明 |
+| ---- | -- | ---- |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | db, 5432, pins, （秘密の値）, pins | PostgreSQLのデータベース |
+| `OIDC_ENABLED` | true | `true` が必要。ないと誰もログインできない |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | https://accounts.google.com | IdP。`.env.example` を参照 |
+| `OIDC_CALLBACK_URL` | https://pins.example.com/api/auth/oidc/callback | IdPにもリダイレクトURIとして登録する |
+| `FRONTEND_URL` | https://pins.example.com | 利用者が開くURL |
+| `ADMIN_EMAILS` | owner@example.com | 管理者（カンマ区切り） |
+| `TRUST_PROXY_HOPS` | 2 | APIの手前にあるプロキシの数。自分のリバースプロキシと `pins-web` |
+| `PLUGIN_PATH` | （空） | API用プラグインのモジュール（カンマ区切り） |
+
+ほかに次のものが必要です。
+
+- **PostgreSQL 15**: 空のデータベースに [`api/db/accounts.sql`](api/db/accounts.sql)、[`api/db/store.sql`](api/db/store.sql) の順でテーブルを作ります。更新するときは、使っていた版より後に [`api/db/migrations/`](api/db/migrations/) に加わったファイルを番号順に適用します。
+- **HTTPSのリバースプロキシ**: すべてのリクエストを `pins-web` の80番ポートに送ります。`/api/` は `pins-web` が `pins-api` に送ります。`pins-api` は `NODE_ENV=production` で動くため、セッションとCSRFのCookieに `Secure` が付きます。ブラウザはHTTPではこのCookieを送らないので、HTTPSで公開しないとログインできません。ブラウザでの注文の暗号化にもHTTPSが必要です。
+
+### プラグイン
+
+このアプリのコードを変えずに、機能を追加できます。API用のプラグインは `PLUGIN_PATH` に、画面用のプラグイン（ESモジュール）は `PLUGIN_SCRIPT` に指定します。どちらもカンマ区切りで複数指定できます。拡張点の説明は [`api/src/plugin.ts`](api/src/plugin.ts) と [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts) にあります。
+
+地図もプラグインです。同梱の [`googleMaps.ts`](web/src/plugins/googleMaps.ts) の代わりに、`map` を持つプラグインを使えます。その場合は、[`nginx.conf`](web/nginx.conf) の Content Security Policy にもその地図サービスを加えてください。
+
+### 表示の変更
+
+サイトのタイトルとアイコンは `VITE_SITE_TITLE` と `VITE_SITE_TITLE_ICON` で変えられます。配達の画面名は、開発環境では `.env.example` の `VITE_PAGE_*` で変えられます。ほかの文言は画面のコードに書かれています。
+
+## 開発
+
+### ローカル開発環境（Docker不使用）
 
 ```bash
 # API
@@ -182,30 +240,31 @@ cd api && npm install && npm run dev
 cd web && npm install && npm start
 ```
 
-### Database Operations
+### データベース操作
 
 ```bash
-# Connect to PostgreSQL
+# PostgreSQLに接続
 docker compose exec db psql -U postgres -d pins
 
-# List tables
+# テーブル一覧
 \dt
 
-# Query data
+# データ確認
 SELECT * FROM orders;
 ```
 
-## License
+## ライセンス
 
-AGPL-3.0 - See [LICENSE](LICENSE) for details.
+AGPL-3.0 - 詳細は [LICENSE](LICENSE) を参照。
 
-### Third-party Services
+### 使用サービス
 
-- **Google Maps Platform**: Used according to [Terms of Service](https://cloud.google.com/maps-platform/terms)
+- **Google Maps Platform**: [利用規約](https://cloud.google.com/maps-platform/terms)に従って使用
   - Maps JavaScript API
-  - Geocoding API
-  - $200/month free tier available
+  - Geocoding API（クリックした場所の住所検索）
+  - 以前の月額$200の無料枠は終わり、サービスごとの無料利用枠に変わっています。料金は[公式の料金ページ](https://developers.google.com/maps/billing-and-pricing/pricing)を確認してください
+- **OpenStreetMap Nominatim**: `/api/geocode` の住所検索に使用（[利用ポリシー](https://operations.osmfoundation.org/policies/nominatim/)）
 
-## Author
+## 作者
 
-Yudai Tanabe (tanabe-yudai)
+田邉 優汰 (tanabe-yudai)
