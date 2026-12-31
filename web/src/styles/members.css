@@ -6,12 +6,18 @@
   margin-bottom: 1.5rem;
 }
 
+/* Below the list of members */
+.use-case-form {
+  margin-top: 2rem;
+}
+
 .invite-fields {
   display: flex;
   gap: 0.5rem;
 }
 
-.invite-fields input {
+.invite-fields input,
+.invite-fields select {
   flex: 1;
   min-width: 0;
 }

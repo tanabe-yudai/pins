@@ -11,7 +11,8 @@ import { getRuntimeConfig } from './config';
 import type { toast } from './toast';
 import { googleMaps } from '../plugins/googleMaps';
 import { delivery } from '../plugins/delivery';
-import type { Coordinate, HistoryEntry, Pin } from '../types';
+import { visits } from '../plugins/visits';
+import type { Coordinate, HistoryEntry, ListedPin, Pin } from '../types';
 
 /** What the app offers to a plugin */
 export interface WebCore {
@@ -69,6 +70,8 @@ export interface MapProvider {
 export interface UseCase<C extends object = object, H extends object = object> {
   /** The same as in the API */
   id: string;
+  /** For administrators, who choose the use case of the store */
+  name: string;
   /** In the order of the filter buttons. The CSS class of a badge is the key */
   statuses: Record<string, { label: string; color: string }>;
   /** Words for the texts of the pages */
@@ -79,21 +82,39 @@ export interface UseCase<C extends object = object, H extends object = object> {
     place: string;
     /** The person there, such as お客様名 */
     person: string;
+    /** Heading of the history */
+    history: string;
   };
   /** Titles in the browser tab */
   titles: { register: string; list: string; detail: string };
   /** Pages of its own, for the navbar */
   links?: { href: string; label: string }[];
   /** Inputs of the registration form, between the address and the note */
-  form: { html: string; reset(): void; read(): C };
+  form?: { html: string; reset(): void; read(): C };
+  /** Form on the detail page that adds an entry to the history */
+  entryForm?: {
+    title: string;
+    html: string;
+    reset(user: User): void;
+    read(): { status: string; contents: H };
+    /**
+     * Fill in an entry to correct it. With this, every entry on the page can be corrected and
+     * deleted, so the API must list their statuses in editableStatuses
+     */
+    fill?(entry: HistoryEntry<H>): void;
+  };
+  /** Whether pins in the list and on the map need their history */
+  listsHistory?: boolean;
   /** Order of the list */
-  compare(a: Pin<C>, b: Pin<C>): number;
+  compare(a: ListedPin<C, H>, b: ListedPin<C, H>): number;
   /** Line below the address in the list */
-  summaryHtml(pin: Pin<C>): string;
+  summaryHtml(pin: ListedPin<C, H>): string;
   /** End of the popup on the map */
-  popupHtml(pin: Pin<C>): string;
+  popupHtml(pin: ListedPin<C, H>): string;
   /** Rows below the address on the detail page */
-  detailHtml(pin: Pin<C>): string;
+  detailHtml(pin: ListedPin<C, H>): string;
+  /** The entries to show, in order. By default all of them, newest first */
+  arrangeHistory?(history: HistoryEntry<H>[]): HistoryEntry<H>[];
   /** Contents of a history entry */
   historyHtml(entry: HistoryEntry<H>, pin: Pin<C>): string;
 }
@@ -117,7 +138,7 @@ export interface WebPlugin {
  * All plugins. Where only one can apply, the first that provides it does.
  * Those that come with the app are last, so that others can replace them.
  */
-export const plugins: WebPlugin[] = [googleMaps, delivery];
+export const plugins: WebPlugin[] = [googleMaps, delivery, visits];
 
 /** Load the plugins. Rejects if one cannot be loaded: the app needs it then */
 export async function loadPlugins(): Promise<void> {

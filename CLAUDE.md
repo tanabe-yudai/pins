@@ -68,7 +68,7 @@ pin-deli/
 │   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）
 │   │   ├── app.ts          # Expressアプリの組み立て
 │   │   ├── plugin.ts       # プラグインの拡張点
-│   │   ├── plugins/        # 同梱プラグイン（delivery）
+│   │   ├── plugins/        # 同梱プラグイン（delivery, visits）
 │   │   ├── routes/         # APIルート（orders, members, store, geocode, health, auth）
 │   │   ├── middleware/     # 認証・CSRF、店舗での権限、バリデーション、エラー処理
 │   │   ├── repositories/   # SQL（テーブルごと）
@@ -81,7 +81,7 @@ pin-deli/
     ├── src/
     │   ├── pages/          # ページ別スクリプト
     │   ├── lib/            # 共有ライブラリ（API, 地図, auth, page, plugin等）
-    │   ├── plugins/        # 同梱プラグイン（googleMaps, delivery）
+    │   ├── plugins/        # 同梱プラグイン（googleMaps, delivery, visits）
     │   ├── partials/       # 全ページ共通のHTML（head, navbar）
     │   ├── styles/         # CSS
     │   └── types/          # 型定義
@@ -106,8 +106,9 @@ pin-deli/
 - **API**: ルートは`asyncHandler`で包み、エラーは`AppError`をthrowする。SQLは`repositories/`に置く
 - **プラグイン**: APIは`PLUGIN_PATH`、画面は`PLUGIN_SCRIPT`でモジュールを読み込む。拡張点は`api/src/plugin.ts`と`web/src/lib/plugin.ts`だけに置く。本体は1店舗用で、複数店舗などプラグイン側の都合を本体のコードに書かない
 - **地図**: Google Mapsに触れるのは`web/src/plugins/googleMaps.ts`だけ。ページは`lib/map.ts`と`MapView`（`lib/plugin.ts`）を使う。別の地図サービスにするには、`map`を持つプラグインを`PLUGIN_SCRIPT`で読み込み、`nginx.conf`のCSPにそのサービスを加える
-- **用途**: ピンを何に使うか（`UseCase`）はプラグインが決め、店舗ごとに1つ選ぶ（`store.use_case`）。標準は配達（`plugins/delivery`）。状態、入力項目、一覧や詳細の表示は用途側に、ピン、履歴、地図、暗号化など共通の処理は本体に書く。APIと画面の両方に同じIDの`UseCase`が必要
+- **用途**: ピンを何に使うか（`UseCase`）はプラグインが決め、店舗ごとに1つ選ぶ（`store.use_case`）。標準は配達（`plugins/delivery`）で、ほかに訪問記録（`plugins/visits`）がある。管理者が店舗キーの作成時か`members.html`で選ぶ。状態、入力項目、一覧や詳細の表示は用途側に、ピン、履歴、地図、暗号化など共通の処理は本体に書く。APIと画面の両方に同じIDの`UseCase`が必要
 - **ピンと注文**: 用途を問わず、ピンは`orders`テーブルと`/api/orders`で扱う（名前は配達専用だったころの名残）。`orders.use_case`で用途を区別し、店舗の現在の用途のピンだけを返す
+- **訪問記録**: 1回の訪問を`status_history`の1件（`visited`）として保存する。訪問回数と最終訪問日は保存せず、履歴から数える。記録は1件ずつ修正、削除できる（配達の履歴はできない）
 - **スキーマの切り替え**: プラグインは`runInSchema()`で、クエリの対象を別のスキーマの表に切り替えられる。そのため本体のSQLにスキーマ名を書かない。DBには`db.query()`と`withTransaction()`だけでアクセスする
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
@@ -123,12 +124,15 @@ pin-deli/
 | POST | /api/geocode | 住所→座標変換（レート制限あり） |
 | GET | /api/store | 店舗での役割、店舗キーのID、用途、平文が残る注文のID |
 | PUT | /api/store/key | 店舗キーのIDの登録（管理者のみ、一度だけ） |
-| GET | /api/orders | 全注文取得 |
+| PUT | /api/store/use-case | 店舗の用途の変更（管理者のみ） |
+| GET | /api/orders | 全注文取得（`?history=true`で履歴も含む） |
 | GET | /api/orders/:id | 注文詳細（ステータス履歴含む） |
 | POST | /api/orders | 注文作成 |
 | PUT | /api/orders/:id | 注文更新 |
 | PUT | /api/orders/:id/encryption | 導入前の平文の注文を暗号文に置き換え |
 | PATCH | /api/orders/:id/status | ステータス更新（履歴記録付き） |
+| PUT | /api/orders/:id/history/:entryId | 履歴1件の修正（用途が`editableStatuses`で許した状態のみ） |
+| DELETE | /api/orders/:id/history/:entryId | 履歴1件の削除（同上）。状態は残った最新の履歴に戻る |
 | DELETE | /api/orders/:id | 注文削除（履歴も連動削除） |
 | GET | /api/members | 管理者とメンバーの一覧（管理者のみ） |
 | POST | /api/members | メンバーの招待（管理者のみ） |

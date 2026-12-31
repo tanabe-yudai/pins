@@ -63,8 +63,9 @@ function setDefaultETA(): void {
 
 const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
   id: USE_CASE_ID,
+  name: '配達',
   statuses: STATUSES,
-  words: { item: '案件', place: '配達先', person: 'お客様名' },
+  words: { item: '案件', place: '配達先', person: 'お客様名', history: 'ステータス履歴' },
   titles: {
     register: APP_LABELS.pageMapRegister,
     list: APP_LABELS.pageOrderList,

@@ -15,6 +15,11 @@ export async function findStore(): Promise<Store> {
   return result.rows[0];
 }
 
+/** Change what the pins are for. Pins of other use cases are kept, but not shown */
+export async function setUseCase(useCase: string): Promise<void> {
+  await db.query('UPDATE store SET use_case = $1', [useCase]);
+}
+
 /** Register the ID of the store key. Returns false if the store already has a key */
 export async function setKeyId(keyId: string): Promise<boolean> {
   const result = await db.query('UPDATE store SET key_id = $1 WHERE key_id IS NULL', [keyId]);

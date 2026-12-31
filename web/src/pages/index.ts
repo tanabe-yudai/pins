@@ -14,6 +14,7 @@ import type { MapMarker, MapView } from '../lib/plugin';
 import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { getElementById } from '../lib/utils';
+import { loadListedPins } from '../lib/pins';
 import { initPage } from '../lib/page';
 import { setSanitizedContent } from '../lib/sanitize';
 import { getUseCase } from '../lib/useCase';
@@ -31,7 +32,7 @@ let selectedCoordinates: Coordinate | null = null;
  */
 async function loadPins(): Promise<void> {
   try {
-    const pins = await api.getPins();
+    const pins = await loadListedPins();
 
     // Clear existing markers
     markers.forEach(marker => marker.remove());
@@ -148,7 +149,7 @@ async function handleFormSubmit(e: Event): Promise<void> {
     customer_name: getElementById<HTMLInputElement>('customerName').value.trim() || null,
     address,
     ...selectedCoordinates,
-    ...form.read(),
+    ...form?.read(),
     note: getElementById<HTMLTextAreaElement>('note').value || null,
   };
 
@@ -156,7 +157,7 @@ async function handleFormSubmit(e: Event): Promise<void> {
     await api.createPin(contents);
     toast.success(`${words.item}を登録しました`);
     getElementById<HTMLFormElement>('orderForm').reset();
-    form.reset();
+    form?.reset();
 
     // Clear selected coordinates
     selectedCoordinates = null;
@@ -182,7 +183,7 @@ async function init(): Promise<void> {
   const { words, form } = getUseCase();
   getElementById('heading').textContent = `${words.place}登録`;
   getElementById('personLabel').textContent = words.person;
-  setSanitizedContent(getElementById('useCaseFields'), form.html);
+  setSanitizedContent(getElementById('useCaseFields'), form?.html ?? '');
 
   try {
     // Try to get current location for initial map center
@@ -222,7 +223,7 @@ async function init(): Promise<void> {
     map.addButton(locationButton);
 
     // Initial setup
-    form.reset();
+    form?.reset();
     loadPins();
   } catch (error) {
     console.error('Error initializing map:', error);

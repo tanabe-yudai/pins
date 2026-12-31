@@ -7,7 +7,8 @@ import { AppError } from '../middleware/errorHandler';
 import { requireAdmin } from '../middleware/store';
 import { validateKeyId } from '../middleware/validators';
 import { findPlaintextOrderIds } from '../repositories/orders';
-import { setKeyId, Store } from '../repositories/store';
+import { getUseCase } from '../plugin';
+import { setKeyId, setUseCase, Store } from '../repositories/store';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
@@ -37,6 +38,20 @@ router.put(
       throw new AppError('店舗キーは設定済みです', 409);
     }
     res.json({ key_id });
+  })
+);
+
+/** PUT /store/use-case - Change what the pins of the store are for */
+router.put(
+  '/use-case',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const { use_case } = req.body;
+    if (!getUseCase(use_case)) {
+      throw new AppError('用途の指定が不正です', 400);
+    }
+    await setUseCase(use_case);
+    res.json({ use_case });
   })
 );
 

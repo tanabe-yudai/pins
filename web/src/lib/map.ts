@@ -5,7 +5,14 @@ import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from './config';
 import { plugins, type MapMarker, type MapProvider, type MapView } from './plugin';
 import { setSanitizedContent } from './sanitize';
 import { getUseCase } from './useCase';
-import type { Coordinate, MapInitOptions, Pin, PinMarkerOptions, PinPopupOptions } from '../types';
+import type {
+  Coordinate,
+  ListedPin,
+  MapInitOptions,
+  Pin,
+  PinMarkerOptions,
+  PinPopupOptions,
+} from '../types';
 
 /** The map of the first plugin that has one */
 export function getMapProvider(): MapProvider {
@@ -47,7 +54,7 @@ export function createPinMarker(
 /**
  * Create popup content for a pin
  */
-export function createPinPopup(pin: Pin, options: PinPopupOptions = {}): HTMLElement {
+export function createPinPopup(pin: ListedPin, options: PinPopupOptions = {}): HTMLElement {
   const useCase = getUseCase();
   const status = useCase.statuses[pin.status]?.label ?? pin.status;
 

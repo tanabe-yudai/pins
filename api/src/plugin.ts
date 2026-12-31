@@ -11,6 +11,7 @@ import db, { runInSchema, withTransaction } from './config/database';
 import { env } from './config/env';
 import { AppError } from './middleware/errorHandler';
 import delivery from './plugins/delivery';
+import visits from './plugins/visits';
 import { createInvitation } from './repositories/invitations';
 import { User } from './types';
 import { asyncHandler } from './utils/asyncHandler';
@@ -33,6 +34,11 @@ export interface UseCase {
   id: string;
   /** Statuses that a pin can have. New pins get the first one */
   statuses: readonly string[];
+  /**
+   * Statuses whose history entries can be corrected and deleted, because they are records
+   * that people type in. By default none, so that the history is a reliable log
+   */
+  editableStatuses?: readonly string[];
 }
 
 export interface Plugin {
@@ -69,7 +75,7 @@ function loadPlugin(path: string): Plugin {
  * Those that come with the app are last, so that others can replace them.
  * A plugin that fails to load stops the server.
  */
-export const plugins: Plugin[] = [...env.pluginPaths.map(loadPlugin), delivery(core)];
+export const plugins: Plugin[] = [...env.pluginPaths.map(loadPlugin), delivery(core), visits(core)];
 
 /** Get a use case by its ID */
 export const getUseCase = (id: string): UseCase | undefined =>

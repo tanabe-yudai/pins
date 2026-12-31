@@ -129,6 +129,10 @@ On first startup, Let's Encrypt will automatically obtain SSL certificates (1-2 
    - 🍽️ Completed: Change status to "Completed"
    - 🗺️ Navigate: Open Google Maps navigation
 
+### Recording Visits
+
+The app can also keep a record of visits instead of deliveries. An administrator chooses the use case of the store (訪問記録) during the first setup or on the members page (メンバー). Each place can have any number of visits with a date, a person in charge and a note. Single visits can be corrected or deleted on the detail page. The list and the map show the number of visits and the date of the last one.
+
 ### Status Colors
 
 - 🟠 Orange: Pending

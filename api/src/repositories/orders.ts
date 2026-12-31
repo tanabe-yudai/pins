@@ -33,6 +33,18 @@ export async function findAllOrders(useCase: string): Promise<Order[]> {
   return result.rows;
 }
 
+/** All orders with their history, both newest first */
+export async function findAllOrdersWithHistory(useCase: string): Promise<OrderWithHistory[]> {
+  const orders = await findAllOrders(useCase);
+  const { rows } = await db.query<StatusHistory>(
+    'SELECT * FROM status_history WHERE order_id = ANY($1) ORDER BY changed_at DESC',
+    [orders.map(order => order.id)]
+  );
+  const histories = new Map<number, StatusHistory[]>(orders.map(order => [order.id, []]));
+  for (const entry of rows) histories.get(entry.order_id)?.push(entry);
+  return orders.map(order => ({ ...order, history: histories.get(order.id) ?? [] }));
+}
+
 /** One order with its status history (newest first), or null if it does not exist */
 export async function findOrderWithHistory(
   useCase: string,
@@ -151,6 +163,71 @@ export function updateOrderStatus(
     const updated = result.rows[0];
     await addHistory(updated.id, change);
     return updated;
+  });
+}
+
+/**
+ * Lock an order, so that nobody else changes its history until the end of the transaction
+ * @returns false if the order does not exist
+ */
+async function lockOrder(useCase: UseCase, id: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    'SELECT 1 FROM orders WHERE id = $1 AND use_case = $2 FOR UPDATE',
+    [id, useCase.id]
+  );
+  return rowCount === 1;
+}
+
+/**
+ * Replace the contents of a history entry
+ * @returns false if there is no such entry that the use case lets people correct
+ */
+export function updateHistoryEntry(
+  useCase: UseCase,
+  id: string,
+  entryId: string,
+  encryptedData: string
+): Promise<boolean> {
+  return withTransaction(async () => {
+    if (!(await lockOrder(useCase, id))) return false;
+    const { rowCount } = await db.query(
+      `UPDATE status_history SET encrypted_data = $1, note = NULL, received_amount = NULL
+       WHERE id = $2 AND order_id = $3 AND status = ANY($4)`,
+      [encryptedData, entryId, id, useCase.editableStatuses ?? []]
+    );
+    if (rowCount === 0) return false;
+    await db.query('UPDATE orders SET updated_at = NOW() WHERE id = $1', [id]);
+    return true;
+  });
+}
+
+/**
+ * Delete a history entry. The order goes back to the status of its latest remaining entry.
+ * @returns false if there is no such entry that the use case lets people correct
+ */
+export function deleteHistoryEntry(
+  useCase: UseCase,
+  id: string,
+  entryId: string
+): Promise<boolean> {
+  return withTransaction(async () => {
+    if (!(await lockOrder(useCase, id))) return false;
+    const { rowCount } = await db.query(
+      'DELETE FROM status_history WHERE id = $1 AND order_id = $2 AND status = ANY($3)',
+      [entryId, id, useCase.editableStatuses ?? []]
+    );
+    if (rowCount === 0) return false;
+    await db.query(
+      `UPDATE orders
+       SET updated_at = NOW(), status = COALESCE(
+         (SELECT status FROM status_history WHERE order_id = $1
+          ORDER BY changed_at DESC, id DESC LIMIT 1),
+         $2
+       )
+       WHERE id = $1`,
+      [id, useCase.statuses[0]]
+    );
+    return true;
   });
 }
 

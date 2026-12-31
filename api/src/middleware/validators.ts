@@ -31,10 +31,10 @@ function assertEncrypted(value: unknown): void {
 }
 
 /**
- * Validate the encrypted contents of an order.
+ * Validate the encrypted contents of an order or a history entry.
  * The server cannot read them, so the web form checks the values before encryption.
  */
-export function validateEncryptedOrder(req: Request, _res: Response, next: NextFunction): void {
+export function validateEncryptedData(req: Request, _res: Response, next: NextFunction): void {
   assertEncrypted(req.body.encrypted_data);
   next();
 }
@@ -93,6 +93,17 @@ export function validateStatus(req: Request, _res: Response, next: NextFunction)
  */
 export function validateId(req: Request, _res: Response, next: NextFunction): void {
   if (isNaN(parseInt(req.params.id, 10))) {
+    throw new AppError('有効なIDを指定してください', 400);
+  }
+
+  next();
+}
+
+/**
+ * Validate the ID of a history entry
+ */
+export function validateEntryId(req: Request, _res: Response, next: NextFunction): void {
+  if (!/^\d{1,9}$/.test(req.params.entryId)) {
     throw new AppError('有効なIDを指定してください', 400);
   }
 
