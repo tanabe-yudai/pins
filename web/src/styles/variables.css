@@ -5,9 +5,9 @@
  * on the map. The accent is for the brand and the current page only.
  */
 
-/* Popups lie on Google's map, which stays light in the dark theme */
+/* Popups lie on the map, which stays light in the dark theme */
 :root,
-.gm-style-iw {
+.pin-popup {
   color-scheme: light;
 
   /* Main buttons */
