@@ -109,7 +109,21 @@ function displayOrders(): void {
     })
     .join('');
 
+  // The list is rebuilt on every refresh, so keep what is being typed
+  const typed = new Map<string, string>();
+  document.querySelectorAll<HTMLInputElement>('.received-amount-input').forEach(input => {
+    if (input.value) typed.set(input.id, input.value);
+  });
+  const active = document.activeElement;
+  const focusedId = active?.matches('.received-amount-input') ? active.id : undefined;
+
   setSanitizedContent(deliveryList, html);
+
+  typed.forEach((value, id) => {
+    const input = document.getElementById(id) as HTMLInputElement | null;
+    if (input) input.value = value;
+  });
+  if (focusedId) document.getElementById(focusedId)?.focus();
 
   // Add event listeners to delivery action buttons
   document.querySelectorAll('.delivery-card').forEach(card => {
@@ -135,6 +149,7 @@ function displayOrders(): void {
   // Add event listeners to received amount inputs for real-time change calculation
   document.querySelectorAll<HTMLInputElement>('.received-amount-input').forEach(input => {
     input.addEventListener('input', handleReceivedAmountInput);
+    if (input.value) input.dispatchEvent(new Event('input'));
   });
 }
 
