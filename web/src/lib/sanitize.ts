@@ -10,5 +10,6 @@ import DOMPurify from 'dompurify';
  * @param html - HTML content to set (will be sanitized)
  */
 export function setSanitizedContent(element: HTMLElement, html: string): void {
-  element.replaceChildren(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }));
+  // Newer DOMPurify returns null when it cannot sanitize; show nothing then
+  element.replaceChildren(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }) ?? '');
 }

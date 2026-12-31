@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { inspect } from 'node:util';
+import { describe, it, mock } from 'node:test';
 import { FRONTEND_URL, setupApp } from './helpers/setup';
 
 const cookieAttributes = (setCookies: string[], name: string): string =>
@@ -98,6 +99,46 @@ describe('auth API', () => {
       assert.match(loginError(response.headers) ?? '', /失敗/, JSON.stringify(claims));
     }
     assert.equal(client.cookies.has('session'), false);
+  });
+
+  it('does not write login secrets to the log when a login fails', async () => {
+    const logged = mock.method(console, 'error', () => {});
+    try {
+      const secrets: string[] = [];
+      const fail = async (
+        claims: Record<string, unknown>,
+        mismatchedState = false
+      ): Promise<void> => {
+        const client = ctx.newClient();
+        const start = await client.request('GET', '/auth/oidc');
+        const params = new URL(start.headers.get('location') ?? '').searchParams;
+        const checks = JSON.parse(decodeURIComponent(client.cookies.get('oidc_login') ?? ''));
+        const query = ctx.idp.authorize(start.headers.get('location') ?? '', 'taro', claims);
+        secrets.push(params.get('state') ?? '', params.get('nonce') ?? '', checks.codeVerifier);
+        secrets.push(new URLSearchParams(query).get('code') ?? '');
+        if (mismatchedState) {
+          // The callback of a login that was started in another browser
+          await client.request('GET', '/auth/oidc');
+        }
+        const response = await client.request('GET', `/auth/oidc/callback?${query}`);
+        assert.match(loginError(response.headers) ?? '', /失敗/);
+      };
+      await fail({}, true);
+      await fail({ nonce: 'other' });
+      await fail({ aud: 'other' });
+      await fail({ iss: 'http://other.test' });
+
+      const output = logged.mock.calls.map(call => inspect(call.arguments, { depth: null }));
+      assert.ok(output.length >= 4, 'failures are still logged');
+      assert.ok(secrets.every(secret => secret.length > 10));
+      for (const secret of secrets) {
+        for (const line of output) assert.ok(!line.includes(secret), `${secret} in ${line}`);
+      }
+      // An ID token starts with the base64 of its header
+      for (const line of output) assert.ok(!line.includes('eyJ'), line);
+    } finally {
+      logged.mock.restore();
+    }
   });
 
   it('returns to the login page when the user cancels at the IdP', async () => {

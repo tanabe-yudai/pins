@@ -209,6 +209,8 @@ docker compose -f docker-compose.prod.yml up -d --build
 | `API_UPSTREAM` | api:3001 | APIの `ホスト:ポート` |
 | `PLUGIN_SCRIPT` | （空） | 画面用プラグインのURLパス（カンマ区切り） |
 
+`pins-api` は `NODE_ENV=production` で動くため、セッションとCSRFのCookieに `Secure` が付きます。ブラウザはHTTPではこのCookieを送らないので、HTTPSで公開しないとログインできません。
+
 ### プラグイン
 
 このアプリのコードを変えずに、機能を追加できます。API用のプラグインは `PLUGIN_PATH` に、画面用のプラグイン（ESモジュール）は `PLUGIN_SCRIPT` に指定します。どちらもカンマ区切りで複数指定できます。拡張点の説明は [`api/src/plugin.ts`](api/src/plugin.ts) と [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts) にあります。

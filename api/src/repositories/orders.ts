@@ -117,7 +117,8 @@ export async function findPlaintextOrderIds(useCase: string): Promise<number[]> 
 
 /**
  * Replace the plaintext of an old order and its history with encrypted data.
- * Contents that are already encrypted are kept, so it is safe to run twice.
+ * Contents that are already encrypted are kept, so it is safe to run twice. Only history
+ * entries that still hold plaintext are replaced: an entry without contents is not an old one.
  */
 export function encryptOrder(
   useCase: string,
@@ -137,7 +138,8 @@ export function encryptOrder(
       await db.query(
         `UPDATE status_history
          SET encrypted_data = $1, note = NULL, received_amount = NULL
-         WHERE id = $2 AND order_id = $3 AND encrypted_data IS NULL`,
+         WHERE id = $2 AND order_id = $3 AND encrypted_data IS NULL
+           AND num_nonnulls(note, received_amount) > 0`,
         [entry.encrypted_data, entry.id, id]
       );
     }

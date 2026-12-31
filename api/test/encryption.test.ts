@@ -96,4 +96,29 @@ describe('encryption API', () => {
       /status_history_no_plaintext_when_encrypted/
     );
   });
+
+  it('leaves the history of an encrypted order alone when it is sent for migration', async () => {
+    const created = await client.request('POST', '/orders', {
+      encrypted_data: fakeEncrypted('new'),
+    });
+    const id = created.body.id;
+    await client.request('PATCH', `/orders/${id}/status`, { status: 'delivering' });
+    const { body } = await client.request('GET', `/orders/${id}`);
+    assert.equal(body.history.length, 2);
+    // A history entry without contents is not plaintext of an old order
+    assert.ok(body.history.every((h: { encrypted_data: unknown }) => h.encrypted_data === null));
+
+    const res = await client.request('PUT', `/orders/${id}/encryption`, {
+      encrypted_data: fakeEncrypted('replacement'),
+      history: body.history.map((h: { id: number }) => ({
+        id: h.id,
+        encrypted_data: fakeEncrypted('late addition'),
+      })),
+    });
+    assert.equal(res.status, 200);
+
+    const { body: after } = await client.request('GET', `/orders/${id}`);
+    assert.equal(after.encrypted_data, fakeEncrypted('new'));
+    for (const entry of after.history) assert.equal(entry.encrypted_data, null);
+  });
 });

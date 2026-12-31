@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { env } from '../config/env';
+import { describeError } from '../utils/describeError';
 
 /**
  * Custom error class for API errors
@@ -50,7 +51,7 @@ export function errorHandler(
     });
   } else if (!err.isOperational) {
     // Log unexpected errors in production
-    console.error('Unexpected Error:', err);
+    console.error('Unexpected Error:', describeError(err), err.stack);
   }
 
   res.status(statusCode).json({
