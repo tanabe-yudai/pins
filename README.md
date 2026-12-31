@@ -13,14 +13,13 @@ Pins is a lightweight web app that pins delivery destinations on a map and visua
 - 📊 **Status Management**: 4-stage status flow: Pending → Delivering → Delivered → Completed
 - 🗺️ **Navigation Integration**: Launch Google Maps navigation with one tap
 - 📍 **Current Location**: Display current location on map using GPS
-- 🔒 **Auto HTTPS**: Automatic SSL certificate acquisition and renewal with Let's Encrypt
 
 ## Tech Stack
 
 - **Frontend**: TypeScript, HTML, CSS, Google Maps JavaScript API
 - **Backend**: Node.js, Express, TypeScript
 - **Database**: PostgreSQL
-- **Infrastructure**: Docker, Docker Compose, nginx-proxy, Let's Encrypt
+- **Infrastructure**: Docker, nginx (Docker Compose for development)
 
 ## Quick Start (Development)
 
@@ -72,64 +71,9 @@ docker compose up -d
 
 On Linux, Docker creates `api/node_modules` and `web/node_modules` as root. Change their owner with `sudo chown` before you run `npm install` without Docker.
 
-## Production Deployment
+## Running on Your Own Server
 
-Production environment includes automatic HTTPS with Let's Encrypt.
-
-### 1. Prepare Server
-
-```bash
-# Create VM instance (Ubuntu 22.04 recommended)
-# Install Docker & Docker Compose
-
-# Clone repository
-git clone https://github.com/tanabe-yudai/pins.git
-cd pins
-```
-
-### 2. Configure Environment Variables
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` file:
-
-```bash
-# Required: Domain and SSL configuration
-DOMAIN=your-domain.com
-SSL_EMAIL=admin@your-domain.com
-
-# Required: Google Maps API Key
-VITE_GOOGLE_MAPS_API_KEY=your-api-key
-
-# Required: Database (use a strong password for production)
-DB_PASSWORD=secure-random-password
-
-# Required: Login (example for Google)
-OIDC_ISSUER_URL=https://accounts.google.com
-OIDC_CLIENT_ID=your-oidc-client-id
-OIDC_CLIENT_SECRET=your-oidc-client-secret
-ADMIN_EMAILS=owner@example.com
-```
-
-### 3. Configure DNS
-
-Point your domain's A record to your server's IP address.
-
-### 4. Start Application
-
-```bash
-docker compose -f docker-compose.prod.yml up -d --build
-```
-
-On first startup, Let's Encrypt will automatically obtain SSL certificates (1-2 minutes).
-
-### Supported Deployment Targets
-
-- **GCP Compute Engine**: VM instance ($7-20/month)
-- **AWS EC2**: VM instance
-- **DigitalOcean Droplets**: Simple VM service
+Use the prebuilt images with your own HTTPS reverse proxy and PostgreSQL. See [Prebuilt Images](#prebuilt-images).
 
 ## Usage
 
@@ -180,18 +124,9 @@ The app can also keep a record of visits instead of deliveries. An administrator
 
 ## Environment Variables
 
-### Required
-
-| Variable | Description |
-| -------- | ----------- |
-| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps API Key (production only) |
-| `DOMAIN` | Production domain (production only) |
-| `SSL_EMAIL` | Let's Encrypt notification email (production only) |
-
-### Optional
-
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
+| `VITE_GOOGLE_MAPS_API_KEY` | (empty) | Google Maps API Key. Without one, the development server shows OpenStreetMap |
 | `VITE_SITE_TITLE` | Pins | Site title |
 | `VITE_SITE_TITLE_ICON` | 📍 | Site icon |
 | `DB_USER` | postgres | Database user |

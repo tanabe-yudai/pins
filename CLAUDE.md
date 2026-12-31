@@ -195,7 +195,7 @@ DB_NAME=pins
 
 ### 開発環境でのログインと地図
 
-- **ログイン**: `docker-compose.yml`の`idp`（Dex）に、テスト用アカウント`owner@example.com`（管理者）と`staff@example.com`（招待が必要）がある。パスワードはどちらも`password`。設定は`dev/dex.yaml`。本番用の`docker-compose.prod.yml`には入れない
+- **ログイン**: `docker-compose.yml`の`idp`（Dex）に、テスト用アカウント`owner@example.com`（管理者）と`staff@example.com`（招待が必要）がある。パスワードはどちらも`password`。設定は`dev/dex.yaml`
 - **ネットワーク**: issuerのURLをブラウザとAPIで同じにするため、`idp`は`api`コンテナのネットワークを共有する
 - **地図**: `VITE_GOOGLE_MAPS_API_KEY`が空だと、開発サーバーだけがOpenStreetMap（`web/src/plugins/openStreetMap.ts`）を読み込む。ビルドには含めない
 

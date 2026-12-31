@@ -13,14 +13,13 @@ Pins は、出前先を地図にピン留めして配達状況を可視化する
 - 📊 **ステータス管理**: 待機中 → 配達中 → 配達済 → 下げ膳済の4段階管理
 - 🗺️ **ナビゲーション連携**: Google Mapsとの連携で簡単にナビ起動
 - 📍 **現在地取得**: GPS機能で現在地を地図に表示
-- 🔒 **自動HTTPS**: Let's Encryptによる自動SSL証明書取得・更新
 
 ## 技術スタック
 
 - **Frontend**: TypeScript, HTML, CSS, Google Maps JavaScript API
 - **Backend**: Node.js, Express, TypeScript
 - **Database**: PostgreSQL
-- **Infrastructure**: Docker, Docker Compose, nginx-proxy, Let's Encrypt
+- **Infrastructure**: Docker, nginx（開発環境は Docker Compose）
 
 ## クイックスタート（開発環境）
 
@@ -72,64 +71,9 @@ docker compose up -d
 
 Linuxでは、Dockerが `api/node_modules` と `web/node_modules` をroot所有で作ります。Dockerを使わずに `npm install` する前に、`sudo chown` で所有者を変えてください。
 
-## 本番環境へのデプロイ
+## 自前のサーバーで動かす
 
-本番環境では自動HTTPS（Let's Encrypt）が有効になります。
-
-### 1. サーバーの準備
-
-```bash
-# VMインスタンスを作成（Ubuntu 22.04推奨）
-# Docker & Docker Composeをインストール
-
-# リポジトリをクローン
-git clone https://github.com/tanabe-yudai/pins.git
-cd pins
-```
-
-### 2. 環境変数の設定
-
-```bash
-cp .env.example .env
-```
-
-`.env` ファイルを編集:
-
-```bash
-# 必須: ドメインとSSL設定
-DOMAIN=your-domain.com
-SSL_EMAIL=admin@your-domain.com
-
-# 必須: Google Maps APIキー
-VITE_GOOGLE_MAPS_API_KEY=your-api-key
-
-# 必須: データベース（本番用の強力なパスワードに変更）
-DB_PASSWORD=secure-random-password
-
-# 必須: ログイン（Googleの例）
-OIDC_ISSUER_URL=https://accounts.google.com
-OIDC_CLIENT_ID=your-oidc-client-id
-OIDC_CLIENT_SECRET=your-oidc-client-secret
-ADMIN_EMAILS=owner@example.com
-```
-
-### 3. DNSの設定
-
-ドメインのAレコードをサーバーのIPアドレスに向けてください。
-
-### 4. アプリケーションの起動
-
-```bash
-docker compose -f docker-compose.prod.yml up -d --build
-```
-
-初回起動時、Let's EncryptがSSL証明書を自動取得します（1-2分）。
-
-### 対応デプロイ先
-
-- **GCP Compute Engine**: VMインスタンス（月額 $7-20）
-- **AWS EC2**: VMインスタンス
-- **DigitalOcean Droplets**: シンプルなVMサービス
+ビルド済みイメージを、自分で用意したHTTPSのリバースプロキシとPostgreSQLと組み合わせて使います。[ビルド済みイメージ](#ビルド済みイメージ)を参照してください。
 
 ## 使い方
 
@@ -180,18 +124,9 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 ## 環境変数
 
-### 必須
-
-| 変数 | 説明 |
-| ---- | ---- |
-| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps APIキー（本番環境のみ） |
-| `DOMAIN` | 本番ドメイン（本番環境のみ） |
-| `SSL_EMAIL` | Let's Encrypt通知用メール（本番環境のみ） |
-
-### オプション
-
 | 変数 | デフォルト | 説明 |
 | ---- | --------- | ---- |
+| `VITE_GOOGLE_MAPS_API_KEY` | （空） | Google Maps APIキー。ないと開発サーバーはOpenStreetMapを表示する |
 | `VITE_SITE_TITLE` | Pins | サイトタイトル |
 | `VITE_SITE_TITLE_ICON` | 📍 | サイトアイコン |
 | `DB_USER` | postgres | DBユーザー |
