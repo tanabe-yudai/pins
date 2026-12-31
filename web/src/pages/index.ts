@@ -28,6 +28,8 @@ let markers: MapMarker[] = [];
 let tempMarker: MapMarker | null = null;
 let currentLocationMarker: MapMarker | null = null;
 let selectedCoordinates: Coordinate | null = null;
+/** Number of the latest click on the map (or of the registration after it): older replies are dropped */
+let clickCount = 0;
 /** Whether the user has clicked, dragged or zoomed the map */
 let mapTouched = false;
 
@@ -58,7 +60,13 @@ async function loadPins(): Promise<void> {
  * Handle map click to set address
  */
 async function handleMapClick(position: Coordinate): Promise<void> {
+  const click = ++clickCount;
   selectedCoordinates = position;
+
+  // The address of the previous point does not belong to this one. Until the new address
+  // arrives, the empty field stops a registration with "住所を入力してください"
+  const addressInput = getElementById<HTMLInputElement>('address');
+  addressInput.value = '';
 
   // Remove previous temporary marker if exists
   if (tempMarker) {
@@ -66,19 +74,24 @@ async function handleMapClick(position: Coordinate): Promise<void> {
   }
 
   // Add temporary marker
-  tempMarker = map.addMarker({ position, title: '住所を取得中...' });
+  const marker = map.addMarker({ position, title: '住所を取得中...' });
+  tempMarker = marker;
 
   // Reverse geocode to get address
   const address = await reverseGeocode(position);
 
-  // Update form with address
-  getElementById<HTMLInputElement>('address').value = address;
+  // Another click or a registration came meanwhile: this address is for another point
+  if (click !== clickCount) return;
 
   // Update marker title
-  tempMarker.setTitle(address);
+  marker.setTitle(address);
 
   // Show the address on the map
-  tempMarker.addPopup(createTextPopup(address), 'now');
+  marker.addPopup(createTextPopup(address), 'now');
+
+  // Do not overwrite what the user has typed while the address was being fetched
+  if (addressInput.value) return;
+  addressInput.value = address;
 
   toast.success('地図から住所を設定しました');
 }
@@ -163,8 +176,9 @@ async function handleFormSubmit(e: Event): Promise<void> {
     getElementById<HTMLFormElement>('orderForm').reset();
     form?.reset();
 
-    // Clear selected coordinates
+    // Clear selected coordinates, and drop the address that is still being fetched
     selectedCoordinates = null;
+    clickCount++;
 
     // Remove temporary marker
     if (tempMarker) {
