@@ -19,6 +19,7 @@ import { icon } from '../lib/icons';
 import { initPage } from '../lib/page';
 import { setSanitizedContent } from '../lib/sanitize';
 import { getUseCase } from '../lib/useCase';
+import { DEFAULT_MAP_ZOOM } from '../lib/config';
 import type { Coordinate, PlaceContents } from '../types';
 
 // State
@@ -27,6 +28,8 @@ let markers: MapMarker[] = [];
 let tempMarker: MapMarker | null = null;
 let currentLocationMarker: MapMarker | null = null;
 let selectedCoordinates: Coordinate | null = null;
+/** Whether the user has clicked, dragged or zoomed the map */
+let mapTouched = false;
 
 /**
  * Load existing pins on map
@@ -177,30 +180,40 @@ async function handleFormSubmit(e: Event): Promise<void> {
 }
 
 /**
+ * Move the map to where the user is, unless the user has already used the map
+ */
+async function moveToInitialPosition(): Promise<void> {
+  try {
+    const position = await getCurrentPosition();
+    if (!mapTouched) map.moveTo(position, DEFAULT_MAP_ZOOM);
+  } catch {
+    // Keep the default center if geolocation is denied, unanswered or fails
+    console.warn('Using default map center (geolocation unavailable)');
+  }
+}
+
+/**
  * Initialize page
  */
 async function init(): Promise<void> {
+  // Until the page is ready, the browser must not submit the form itself and lose the input
+  getElementById('orderForm').addEventListener('submit', e => e.preventDefault());
   await initPage(useCase => useCase.titles.register);
   const { words, form } = getUseCase();
   getElementById('heading').textContent = `${words.place}登録`;
   getElementById('personLabel').textContent = words.person;
   setSanitizedContent(getElementById('useCaseFields'), form?.html ?? '');
+  form?.reset();
+
+  // Before the map, so that a click on the button works even if the map does not load
+  getElementById('orderForm').addEventListener('submit', handleFormSubmit);
 
   try {
-    // Try to get current location for initial map center
-    let initialCenter: Coordinate | undefined;
-    try {
-      initialCenter = await getCurrentPosition();
-    } catch {
-      // Silently fall back to default center if geolocation fails
-      console.warn('Using default map center (geolocation unavailable)');
-    }
-
-    // Initialize map with current location or default center
-    map = await initMap('map', { center: initialCenter });
-
-    // Event listeners
-    getElementById('orderForm').addEventListener('submit', handleFormSubmit);
+    // Show the map at once. The current position moves it later, as it can take long
+    map = await initMap('map');
+    ['pointerdown', 'wheel', 'keydown'].forEach(type =>
+      getElementById('map').addEventListener(type, () => (mapTouched = true), { capture: true })
+    );
     map.onClick(handleMapClick);
 
     // Add current location button
@@ -212,9 +225,8 @@ async function init(): Promise<void> {
     // Add button to map
     map.addButton(locationButton);
 
-    // Initial setup
-    form?.reset();
     loadPins();
+    void moveToInitialPosition();
   } catch (error) {
     console.error('Error initializing map:', error);
     toast.error(`地図の初期化に失敗しました。${getMapProvider().errorHint ?? ''}`);
