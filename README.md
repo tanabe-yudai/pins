@@ -27,8 +27,7 @@ Pins is a lightweight web app that pins delivery destinations on a map and visua
 ### Prerequisites
 
 - Docker
-- Docker Compose
-- Google Maps API Key
+- Docker Compose 2.24 or later
 
 ### Setup
 
@@ -37,11 +36,7 @@ Pins is a lightweight web app that pins delivery destinations on a map and visua
 git clone https://github.com/tanabe-yudai/pins.git
 cd pins
 
-# Configure environment variables
-cp .env.example .env
-# Edit .env and set VITE_GOOGLE_MAPS_API_KEY
-
-# Start development environment
+# Start development environment (the first start takes a few minutes for npm install)
 docker compose up -d
 
 # Seed sample data (optional)
@@ -52,6 +47,30 @@ Access the application:
 
 - Web UI: <http://localhost:3000>
 - API: <http://localhost:3001>
+
+Log in with a test account of the login server that comes with the development environment. The password of both is `password`.
+
+| Email | Role |
+| ----- | ---- |
+| `owner@example.com` | Administrator |
+| `staff@example.com` | Can log in after the administrator invites them on the members page (メンバー) |
+
+The first login as `owner@example.com` shows the store key, only once. Write it down: another browser needs it.
+
+To change settings, create `.env` with `cp .env.example .env`, and apply it with `docker compose up -d`.
+
+- **Map**: While `VITE_GOOGLE_MAPS_API_KEY` is empty, the development server shows OpenStreetMap instead.
+- **Login**: Set `OIDC_*` and `ADMIN_EMAILS` to use a real IdP such as Google. If an older `.env` still has them and you want the test accounts, remove those lines.
+- **Test accounts**: Add more in [`dev/dex.yaml`](dev/dex.yaml), and apply them with `docker compose restart idp`.
+
+To start over, or if containers of an older version are left, run the following. **It deletes the local database.**
+
+```bash
+docker compose down -v --remove-orphans
+docker compose up -d
+```
+
+On Linux, Docker creates `api/node_modules` and `web/node_modules` as root. Change their owner with `sudo chown` before you run `npm install` without Docker.
 
 ## Production Deployment
 
@@ -86,6 +105,12 @@ VITE_GOOGLE_MAPS_API_KEY=your-api-key
 
 # Required: Database (use a strong password for production)
 DB_PASSWORD=secure-random-password
+
+# Required: Login (example for Google)
+OIDC_ISSUER_URL=https://accounts.google.com
+OIDC_CLIENT_ID=your-oidc-client-id
+OIDC_CLIENT_SECRET=your-oidc-client-secret
+ADMIN_EMAILS=owner@example.com
 ```
 
 ### 3. Configure DNS
@@ -159,7 +184,7 @@ The app can also keep a record of visits instead of deliveries. An administrator
 
 | Variable | Description |
 | -------- | ----------- |
-| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps API Key |
+| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps API Key (production only) |
 | `DOMAIN` | Production domain (production only) |
 | `SSL_EMAIL` | Let's Encrypt notification email (production only) |
 

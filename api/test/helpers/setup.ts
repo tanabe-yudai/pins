@@ -30,6 +30,7 @@ export function setupApp(): TestContext {
       NODE_ENV: 'test',
       FRONTEND_URL,
       OIDC_ENABLED: 'true',
+      OIDC_PROVIDER_NAME: 'Google',
       OIDC_ISSUER_URL: idp.issuer,
       OIDC_CLIENT_ID: CLIENT_ID,
       OIDC_CLIENT_SECRET: 'secret',

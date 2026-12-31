@@ -40,15 +40,36 @@ function htmlPartials(): Plugin {
   };
 }
 
+/**
+ * Without a Google Maps API key, the development server shows OpenStreetMap instead.
+ * It answers /config.json (see src/lib/config.ts), and builds do not contain that map.
+ */
+function mapWithoutKey(): Plugin {
+  return {
+    name: 'map-without-key',
+    configureServer(server) {
+      if (server.config.env.VITE_GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY)
+        return;
+      server.middlewares.use('/config.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ pluginScript: '/src/plugins/openStreetMap.ts' }));
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     htmlPartials(),
+    mapWithoutKey(),
     eslint({
       include: ['src/**/*.ts'],
       exclude: ['node_modules', 'dist'],
     }),
   ],
   root: '.',
+  // Vite would find it only when a page loads the map, and reload that page
+  optimizeDeps: { include: ['leaflet'] },
   build: {
     outDir: 'dist',
     rollupOptions: {
