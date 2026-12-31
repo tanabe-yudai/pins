@@ -209,6 +209,8 @@ Publishing a release makes GitHub Actions build `ghcr.io/tanabe-yudai/pins-api` 
 | `API_UPSTREAM` | api:3001 | `host:port` of the API |
 | `PLUGIN_SCRIPT` | (empty) | URL paths of web plugins, separated by commas |
 
+`pins-api` runs with `NODE_ENV=production`, so its session and CSRF cookies have the `Secure` attribute. Browsers do not send them over plain HTTP, so login fails unless the app is served over HTTPS.
+
 ### Plugins
 
 Features outside this app can be added without changing its code. A plugin for the API is a module named in `PLUGIN_PATH`, and a plugin for the pages is an ES module named in `PLUGIN_SCRIPT`. Both accept several plugins, separated by commas. The extension points are documented in [`api/src/plugin.ts`](api/src/plugin.ts) and [`web/src/lib/plugin.ts`](web/src/lib/plugin.ts).
