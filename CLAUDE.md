@@ -20,7 +20,7 @@ Pin-Deliは、配達先を地図上にピン留めして配達状況をリアル
 ### Docker開発環境（推奨）
 
 ```bash
-# 全サービス起動（web, api, db）
+# 全サービス起動（web, api, db, idp）。.envは不要
 docker compose up -d
 
 # ログ確認
@@ -52,6 +52,9 @@ cd web && npm install && npm start
 # APIテスト（PostgreSQL起動が必要。テスト用DBを自動で作成・削除し、開発データには触れない）
 cd api && npm test
 
+# 同じテストをDocker開発環境で実行
+docker compose exec api npm test
+
 # 暗号化のテスト（Node.js 22.18以降が必要）
 cd web && npm test
 
@@ -81,7 +84,7 @@ pin-deli/
     ├── src/
     │   ├── pages/          # ページ別スクリプト
     │   ├── lib/            # 共有ライブラリ（API, 地図, auth, page, plugin等）
-    │   ├── plugins/        # 同梱プラグイン（googleMaps, delivery, visits）
+    │   ├── plugins/        # 同梱プラグイン（googleMaps, delivery, visits）と開発用のopenStreetMap
     │   ├── partials/       # 全ページ共通のHTML（head, navbar）
     │   ├── styles/         # CSS
     │   └── types/          # 型定義
@@ -167,6 +170,7 @@ DB_NAME=pindeli
 - Web UI: <http://localhost> (開発: 3000, 本番: 80)
 - API: <http://localhost:3001>
 - PostgreSQL: localhost:5432
+- 開発用ログインサーバー（Dex）: <http://localhost:5556/dex>
 
 ## 認証機能
 
@@ -188,6 +192,12 @@ DB_NAME=pindeli
 - **IV**: 注文1件または履歴1件を丸ごと1回で暗号化し、毎回新しいIVを使う。項目ごとに分けて同じIVを使ってはいけない
 - **紛失**: すべての端末と控えを失うと復元できない
 - **守れない範囲**: ステータス、日時、注文の件数はサーバーに見える。Google Mapsには地図の座標と住所が送られる。配信するJavaScript自体を運営者が書き換える攻撃は防げない
+
+### 開発環境でのログインと地図
+
+- **ログイン**: `docker-compose.yml`の`idp`（Dex）に、テスト用アカウント`owner@example.com`（管理者）と`staff@example.com`（招待が必要）がある。パスワードはどちらも`password`。設定は`dev/dex.yaml`。本番用の`docker-compose.prod.yml`には入れない
+- **ネットワーク**: issuerのURLをブラウザとAPIで同じにするため、`idp`は`api`コンテナのネットワークを共有する
+- **地図**: `VITE_GOOGLE_MAPS_API_KEY`が空だと、開発サーバーだけがOpenStreetMap（`web/src/plugins/openStreetMap.ts`）を読み込む。ビルドには含めない
 
 ### Googleログインの設定
 

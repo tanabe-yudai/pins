@@ -1,3 +1,4 @@
+# Local development. Works without a .env file; see .env.example for the settings.
 services:
   db:
     image: postgres:15-alpine
@@ -13,16 +14,29 @@ services:
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # Login server with test users (dev/dex.yaml), so that no Google account is needed
+  idp:
+    image: dexidp/dex:v2.46.1
+    container_name: pindeli-idp
+    command: dex serve /etc/dex/dex.yaml
+    volumes:
+      - ./dev/dex.yaml:/etc/dex/dex.yaml:ro
+    # The issuer must have the same URL for the browser and for the API. In the network
+    # of the api container, it is http://localhost:5556 for both
+    network_mode: service:api
+
   api:
-    build: ./api
+    image: node:18-alpine
     container_name: pindeli-api
+    working_dir: /app
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DB_HOST: db
       DB_PORT: 5432
@@ -30,43 +44,37 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_NAME: ${DB_NAME:-pindeli}
       PORT: 3001
+      OIDC_ENABLED: "true"
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-http://localhost:5556/dex}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-pindeli-dev}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-pindeli-dev-secret}
+      OIDC_CALLBACK_URL: ${OIDC_CALLBACK_URL:-http://localhost:3000/api/auth/oidc/callback}
+      OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-開発用アカウント}
+      ADMIN_EMAILS: ${ADMIN_EMAILS-owner@example.com}
     ports:
       - "3001:3001"
+      - "127.0.0.1:5556:5556" # idp
     depends_on:
       db:
         condition: service_healthy
     volumes:
-      - ./api/src:/app/src
-      - ./api/package.json:/app/package.json
-      - ./api/tsconfig.json:/app/tsconfig.json
+      - ./api:/app
       - api_node_modules:/app/node_modules
-      - /app/dist
     command: sh -c "npm install && npm run dev:watch"
 
   web:
-    build:
-      context: ./web
-      dockerfile: Dockerfile
-      target: builder
+    image: node:18-alpine
     container_name: pindeli-web
+    working_dir: /app
     env_file:
-      - .env
+      - path: .env
+        required: false
     ports:
       - "3000:3000"
     depends_on:
       - api
     volumes:
-      - ./web/src:/app/src
-      - ./web/index.html:/app/index.html
-      - ./web/orders.html:/app/orders.html
-      - ./web/delivery.html:/app/delivery.html
-      - ./web/detail.html:/app/detail.html
-      - ./web/login.html:/app/login.html
-      - ./web/members.html:/app/members.html
-      - ./web/plugin.html:/app/plugin.html
-      - ./web/style.css:/app/style.css
-      - ./web/vite.config.ts:/app/vite.config.ts
-      - ./web/package.json:/app/package.json
+      - ./web:/app
       - web_node_modules:/app/node_modules
     command: sh -c "npm install && npm run dev"
 

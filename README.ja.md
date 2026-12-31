@@ -27,8 +27,7 @@ Pin-Deli は、出前先を地図にピン留めして配達状況を可視化�
 ### 前提条件
 
 - Docker
-- Docker Compose
-- Google Maps APIキー
+- Docker Compose 2.24以降
 
 ### セットアップ
 
@@ -37,11 +36,7 @@ Pin-Deli は、出前先を地図にピン留めして配達状況を可視化�
 git clone https://github.com/tanabe-yudai/pin-deli.git
 cd pin-deli
 
-# 環境変数を設定
-cp .env.example .env
-# .envファイルを編集してVITE_GOOGLE_MAPS_API_KEYを設定
-
-# 開発環境を起動
+# 開発環境を起動（初回はnpm installのため数分かかります）
 docker compose up -d
 
 # サンプルデータを投入（オプション）
@@ -52,6 +47,30 @@ docker compose exec api npm run seed
 
 - Web UI: <http://localhost:3000>
 - API: <http://localhost:3001>
+
+ログインには、開発専用のログインサーバーのテスト用アカウントを使います。パスワードはどちらも `password` です。
+
+| メールアドレス | 役割 |
+| ------------- | ---- |
+| `owner@example.com` | 管理者 |
+| `staff@example.com` | 管理者が「メンバー」画面で招待するとログインできる |
+
+最初に `owner@example.com` でログインすると、店舗キーが一度だけ表示されます。別のブラウザで使うときに必要なので控えてください。
+
+設定を変えるときは `cp .env.example .env` で `.env` を作り、`docker compose up -d` で反映します。
+
+- **地図**: `VITE_GOOGLE_MAPS_API_KEY` が空の間は、代わりにOpenStreetMapを表示します（開発サーバーのみ）。
+- **ログイン**: `OIDC_*` と `ADMIN_EMAILS` を設定すると、Googleなど実際のIdPを使います。以前の `.env` にこれらが残っていて、テスト用アカウントを使いたい場合は、その行を消してください。
+- **テスト用アカウント**: [`dev/dex.yaml`](dev/dex.yaml) で追加できます。`docker compose restart idp` で反映します。
+
+以前のバージョンの環境が残っている場合や、データを消して最初からやり直す場合は、次を実行します。**ローカルのデータベースは消えます。**
+
+```bash
+docker compose down -v --remove-orphans
+docker compose up -d
+```
+
+Linuxでは、Dockerが `api/node_modules` と `web/node_modules` をroot所有で作ります。Dockerを使わずに `npm install` する前に、`sudo chown` で所有者を変えてください。
 
 ## 本番環境へのデプロイ
 
@@ -86,6 +105,12 @@ VITE_GOOGLE_MAPS_API_KEY=your-api-key
 
 # 必須: データベース（本番用の強力なパスワードに変更）
 DB_PASSWORD=secure-random-password
+
+# 必須: ログイン（Googleの例）
+OIDC_ISSUER_URL=https://accounts.google.com
+OIDC_CLIENT_ID=your-oidc-client-id
+OIDC_CLIENT_SECRET=your-oidc-client-secret
+ADMIN_EMAILS=owner@example.com
 ```
 
 ### 3. DNSの設定
@@ -159,7 +184,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 | 変数 | 説明 |
 | ---- | ---- |
-| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps APIキー |
+| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps APIキー（本番環境のみ） |
 | `DOMAIN` | 本番ドメイン（本番環境のみ） |
 | `SSL_EMAIL` | Let's Encrypt通知用メール（本番環境のみ） |
 
