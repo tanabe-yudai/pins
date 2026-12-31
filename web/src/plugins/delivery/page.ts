@@ -63,17 +63,19 @@ function displayOrders(): void {
       const nextAction = NEXT_ACTIONS[order.status];
       return `
       <div class="delivery-card" data-order-id="${order.id}">
-        <div class="order-header">
-          <span class="order-id">#${order.id}</span>
-          ${statusBadge(order.status)}
+        <div class="delivery-place">
+          <div class="order-header">
+            <span class="order-id">#${order.id}</span>
+            ${statusBadge(order.status)}
+          </div>
+          ${order.customer_name ? `<div class="order-name">${order.customer_name}</div>` : ''}
+          <div class="order-address">${order.address}</div>
+          ${order.note ? `<div class="order-note">${icon('note')}<span>${order.note}</span></div>` : ''}
         </div>
-        ${order.customer_name ? `<div class="order-name">${order.customer_name}</div>` : ''}
-        <div class="order-address">${order.address}</div>
         <div class="order-meta">
           <span>${icon('clock')}${formatDate(order.eta)}</span>
           <span>${icon('banknote')}${formatCurrency(order.amount)}</span>
         </div>
-        ${order.note ? `<div class="order-note">${icon('note')}<span>${order.note}</span></div>` : ''}
 
         ${
           order.status === 'delivering' && order.amount

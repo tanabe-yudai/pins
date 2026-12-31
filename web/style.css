@@ -492,13 +492,7 @@ small {
 
 .delivery-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
-    align-items: start;
-    gap: 1rem;
-}
-
-.delivery-list .empty-state {
-    grid-column: 1 / -1;
+    gap: 0.75rem;
 }
 
 .delivery-card {
@@ -576,6 +570,52 @@ small {
 
 .change-short {
     color: var(--color-error);
+}
+
+/* One row of the same height for each order, with its parts in columns */
+@media (min-width: 1000px) {
+    .delivery-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 11rem 14rem 17rem;
+        gap: 1.5rem;
+        align-items: center;
+        min-height: 10rem;
+        padding-block: 1rem;
+    }
+
+    .delivery-card .order-header {
+        justify-content: flex-start;
+        margin-bottom: 0.25rem;
+    }
+
+    .delivery-card .order-address {
+        font-size: var(--font-size-base);
+    }
+
+    .delivery-card .order-meta {
+        flex-direction: column;
+        margin: 0;
+    }
+
+    .delivery-card .change-calculator {
+        margin: 0;
+        padding: 0;
+        background: none;
+    }
+
+    /* Keeps its place, so that the row does not grow while typing */
+    .delivery-card .change-display {
+        display: block;
+        min-height: 1.3em;
+        margin-top: 0.25rem;
+        font-size: var(--font-size-lg);
+    }
+
+    .delivery-actions {
+        grid-column: 4;
+        margin: 0;
+        padding: 0;
+    }
 }
 
 /* ---------- Detail page ---------- */
