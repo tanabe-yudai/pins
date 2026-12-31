@@ -6,6 +6,7 @@
 import { Issuer, Client, generators, TokenSet } from 'openid-client';
 import { env } from '../config/env';
 import { IdpUser } from '../types';
+import { describeError } from '../utils/describeError';
 
 const SCOPE = 'openid email profile';
 
@@ -66,7 +67,7 @@ export async function initializeOIDC(): Promise<void> {
     await getClient();
     console.log(`OIDC initialized with issuer: ${env.oidc.issuerUrl}`);
   } catch (error) {
-    console.error('OIDC discovery failed, retrying at the next login:', error);
+    console.error('OIDC discovery failed, retrying at the next login:', describeError(error));
   }
 }
 

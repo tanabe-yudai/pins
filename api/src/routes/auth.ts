@@ -12,6 +12,7 @@ import { LoginChecks, finishLogin, isOIDCEnabled, startLogin } from '../services
 import { SESSION_COOKIE, endSession, startSession } from '../services/session';
 import { User } from '../types';
 import { asyncHandler } from '../utils/asyncHandler';
+import { describeError } from '../utils/describeError';
 
 const router = Router();
 
@@ -64,7 +65,7 @@ router.get(
       });
       res.redirect(url);
     } catch (error) {
-      console.error('Failed to start login:', error);
+      console.error('Failed to start login:', describeError(error));
       res.redirect(loginPageUrl('認証サービスに接続できません。しばらくしてからお試しください'));
     }
   })
@@ -95,7 +96,7 @@ router.get(
       // The login page goes on to the page that was open before login
       res.redirect(`${env.frontendUrl}/login.html`);
     } catch (error) {
-      console.error('Login failed:', error);
+      console.error('Login failed:', describeError(error));
       res.redirect(loginPageUrl('ログインに失敗しました。もう一度お試しください'));
     }
   })
