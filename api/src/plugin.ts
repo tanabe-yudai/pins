@@ -11,6 +11,7 @@ import db, { runInSchema, withTransaction } from './config/database';
 import { env } from './config/env';
 import { AppError } from './middleware/errorHandler';
 import delivery from './plugins/delivery';
+import nominatim from './plugins/nominatim';
 import visits from './plugins/visits';
 import { createInvitation } from './repositories/invitations';
 import { User } from './types';
@@ -45,7 +46,10 @@ export interface Plugin {
   /** Each store has one of these. The pages need its counterpart (see web/src/lib/plugin.ts) */
   useCases?: UseCase[];
 
-  /** Routes under /api for logged-in users. They do not belong to a store */
+  /**
+   * Routes under /api for logged-in users. They do not belong to a store.
+   * POST /geocode replaces the one that comes with the app.
+   */
   routes?: Router;
 
   /**
@@ -64,10 +68,9 @@ export interface Plugin {
 
 export type PluginFactory = (core: Core) => Plugin;
 
-function loadPlugin(path: string): Plugin {
+function loadPlugin(path: string): PluginFactory {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { default: create } = require(path) as { default: PluginFactory };
-  return create(core);
+  return (require(path) as { default: PluginFactory }).default;
 }
 
 /**
@@ -75,7 +78,12 @@ function loadPlugin(path: string): Plugin {
  * Those that come with the app are last, so that others can replace them.
  * A plugin that fails to load stops the server.
  */
-export const plugins: Plugin[] = [...env.pluginPaths.map(loadPlugin), delivery(core), visits(core)];
+export const plugins: Plugin[] = [
+  ...env.pluginPaths.map(loadPlugin),
+  delivery,
+  visits,
+  nominatim,
+].map(create => create(core));
 
 /** Get a use case by its ID */
 export const getUseCase = (id: string): UseCase | undefined =>

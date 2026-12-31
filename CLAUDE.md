@@ -68,11 +68,11 @@ pin-deli/
 │   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）
 │   │   ├── app.ts          # Expressアプリの組み立て
 │   │   ├── plugin.ts       # プラグインの拡張点
-│   │   ├── plugins/        # 同梱プラグイン（delivery, visits）
-│   │   ├── routes/         # APIルート（orders, members, store, geocode, health, auth）
+│   │   ├── plugins/        # 同梱プラグイン（delivery, visits, nominatim）
+│   │   ├── routes/         # APIルート（orders, members, store, health, auth）
 │   │   ├── middleware/     # 認証・CSRF、店舗での権限、バリデーション、エラー処理
 │   │   ├── repositories/   # SQL（テーブルごと）
-│   │   ├── services/       # 外部連携（oidc, geocoding）、session、access（権限の判定）
+│   │   ├── services/       # 外部連携（oidc）、session、access（権限の判定）
 │   │   ├── config/         # 環境変数（env.ts）、DB接続とトランザクション
 │   │   └── seed.ts         # サンプルデータ生成
 │   ├── db/                 # スキーマ（accounts.sql, store.sql）とmigrations/
@@ -111,6 +111,7 @@ pin-deli/
 - **訪問記録**: 1回の訪問を`status_history`の1件（`visited`）として保存する。訪問回数と最終訪問日は保存せず、履歴から数える。記録は1件ずつ修正、削除できる（配達の履歴はできない）
 - **スキーマの切り替え**: プラグインは`runInSchema()`で、クエリの対象を別のスキーマの表に切り替えられる。そのため本体のSQLにスキーマ名を書かない。DBには`db.query()`と`withTransaction()`だけでアクセスする
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
+- **住所→座標**: `api/src/plugins/nominatim.ts`が`POST /api/geocode`を提供する。別のサービスにするには、同じルートを持つプラグインを`PLUGIN_PATH`で読み込む
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
 - **HTMLの共通部分**: `<!-- include: navbar.html -->`をビルド時に`src/partials/`の内容へ置換（`vite.config.ts`）
 - **ステータス更新**: `withTransaction`でステータス履歴も同時記録（`PATCH /api/orders/:id/status`）

@@ -54,6 +54,11 @@ describe('plugin with several stores', () => {
     assert.equal((await ctx.newClient().request('GET', '/whoami')).status, 401);
   });
 
+  it('replaces a route of a plugin that comes with the app', async () => {
+    const { body } = await jiro.request('POST', '/geocode', { address: '東京' });
+    assert.equal(body.displayName, 'plugin');
+  });
+
   it('chooses the store of a request, with the role in it', async () => {
     const role = async (store: string): Promise<string> =>
       (await requestIn(store, hanako, 'GET', '/store')).body.role;
