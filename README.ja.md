@@ -144,7 +144,23 @@ Linuxでは、Dockerが `api/node_modules` と `web/node_modules` をroot所有�
 | `API_UPSTREAM` | api:3001 | APIの `ホスト:ポート` |
 | `PLUGIN_SCRIPT` | （空） | 画面用プラグインのURLパス（カンマ区切り） |
 
-`pins-api` は `NODE_ENV=production` で動くため、セッションとCSRFのCookieに `Secure` が付きます。ブラウザはHTTPではこのCookieを送らないので、HTTPSで公開しないとログインできません。
+`pins-api` は次の変数を読みます。
+
+| 変数 | 例 | 説明 |
+| ---- | -- | ---- |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | db, 5432, pins, （秘密の値）, pins | PostgreSQLのデータベース |
+| `OIDC_ENABLED` | true | `true` が必要。ないと誰もログインできない |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | https://accounts.google.com | IdP。`.env.example` を参照 |
+| `OIDC_CALLBACK_URL` | https://pins.example.com/api/auth/oidc/callback | IdPにもリダイレクトURIとして登録する |
+| `FRONTEND_URL` | https://pins.example.com | 利用者が開くURL |
+| `ADMIN_EMAILS` | owner@example.com | 管理者（カンマ区切り） |
+| `TRUST_PROXY_HOPS` | 2 | APIの手前にあるプロキシの数。自分のリバースプロキシと `pins-web` |
+| `PLUGIN_PATH` | （空） | API用プラグインのモジュール（カンマ区切り） |
+
+ほかに次のものが必要です。
+
+- **PostgreSQL 15**: 空のデータベースに [`api/db/accounts.sql`](api/db/accounts.sql)、[`api/db/store.sql`](api/db/store.sql) の順でテーブルを作ります。更新するときは、使っていた版より後に [`api/db/migrations/`](api/db/migrations/) に加わったファイルを番号順に適用します。
+- **HTTPSのリバースプロキシ**: すべてのリクエストを `pins-web` の80番ポートに送ります。`/api/` は `pins-web` が `pins-api` に送ります。`pins-api` は `NODE_ENV=production` で動くため、セッションとCSRFのCookieに `Secure` が付きます。ブラウザはHTTPではこのCookieを送らないので、HTTPSで公開しないとログインできません。ブラウザでの注文の暗号化にもHTTPSが必要です。
 
 ### プラグイン
 

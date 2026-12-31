@@ -144,7 +144,23 @@ Publishing a release makes GitHub Actions build `ghcr.io/tanabe-yudai/pins-api` 
 | `API_UPSTREAM` | api:3001 | `host:port` of the API |
 | `PLUGIN_SCRIPT` | (empty) | URL paths of web plugins, separated by commas |
 
-`pins-api` runs with `NODE_ENV=production`, so its session and CSRF cookies have the `Secure` attribute. Browsers do not send them over plain HTTP, so login fails unless the app is served over HTTPS.
+`pins-api` reads these variables:
+
+| Variable | Example | Description |
+| -------- | ------- | ----------- |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | db, 5432, pins, (secret), pins | The PostgreSQL database |
+| `OIDC_ENABLED` | true | Must be `true`. Nobody can log in without it |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | https://accounts.google.com | The IdP. See `.env.example` |
+| `OIDC_CALLBACK_URL` | https://pins.example.com/api/auth/oidc/callback | Also register it at the IdP as a redirect URI |
+| `FRONTEND_URL` | https://pins.example.com | The URL that users open |
+| `ADMIN_EMAILS` | owner@example.com | Administrators, separated by commas |
+| `TRUST_PROXY_HOPS` | 2 | Proxies in front of the API: your reverse proxy and `pins-web` |
+| `PLUGIN_PATH` | (empty) | Modules with API plugins, separated by commas |
+
+You also need:
+
+- **PostgreSQL 15**: Create the tables in an empty database with [`api/db/accounts.sql`](api/db/accounts.sql), then [`api/db/store.sql`](api/db/store.sql). When you update, apply the files that were added to [`api/db/migrations/`](api/db/migrations/) since your version, in order.
+- **An HTTPS reverse proxy**: It sends every request to port 80 of `pins-web`, which sends `/api/` on to `pins-api`. `pins-api` runs with `NODE_ENV=production`, so its session and CSRF cookies have the `Secure` attribute. Browsers do not send them over plain HTTP, so login fails unless the app is served over HTTPS. The encryption of orders in the browser needs HTTPS too.
 
 ### Plugins
 
