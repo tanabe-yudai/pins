@@ -5,6 +5,7 @@
 import { auth } from '../lib/auth';
 import { redirectAfterLogin } from '../lib/authGuard';
 import { API_BASE_URL, initSiteTitle } from '../lib/config';
+import { renderIcons } from '../lib/icons';
 import { initTheme, toggleTheme } from '../lib/theme';
 import { getElementById } from '../lib/utils';
 
@@ -25,6 +26,7 @@ async function initLoginButton(): Promise<void> {
 
 async function init(): Promise<void> {
   initTheme();
+  renderIcons();
   initSiteTitle('ログイン');
   getElementById('themeToggle').addEventListener('click', toggleTheme);
 

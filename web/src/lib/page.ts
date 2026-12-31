@@ -5,6 +5,7 @@ import * as api from './api';
 import { auth } from './auth';
 import { requireAuth } from './authGuard';
 import { initSiteTitle } from './config';
+import { icon, renderIcons } from './icons';
 import { requireStoreKey, takeLinkParams } from './keyGate';
 import { loadPlugins, plugins, type UseCase, type WebCore } from './plugin';
 import { initTheme, toggleTheme } from './theme';
@@ -31,10 +32,11 @@ function showUseCase(title: string | ((useCase: UseCase) => string)): void {
   if (typeof title === 'function') initSiteTitle(title(useCase));
 
   getElementById('listLink').textContent = `${useCase.words.item}一覧`;
-  const links = (useCase.links ?? []).map(({ href, label }) => {
+  const links = (useCase.links ?? []).map(({ href, label, icon: name = 'mapPin' }) => {
     const link = document.createElement('a');
     link.href = href;
-    link.textContent = label;
+    link.innerHTML = icon(name);
+    link.append(label);
     if (window.location.pathname.endsWith(`/${href}`)) link.className = 'active';
     return link;
   });
@@ -51,6 +53,7 @@ export async function initPage(
   { needsStoreKey = true, needsStore = true }: PageOptions = {}
 ): Promise<WebCore> {
   initTheme();
+  renderIcons();
   initSiteTitle(typeof title === 'string' ? title : '');
   getElementById('themeToggle').addEventListener('click', toggleTheme);
 

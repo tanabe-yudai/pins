@@ -79,7 +79,7 @@ async function setUpStoreKey(canChooseUseCase: boolean): Promise<void> {
       <h2>店舗キーの保存</h2>
       <p>お客様名や住所などを、この店舗のメンバーだけが読めるように暗号化します。新しい端末では、この店舗キーが必要です。</p>
       <output id="keyCode" class="key-gate-code">${code}</output>
-      <button type="button" id="copyLink" class="key-gate-secondary">メンバー用のリンクをコピー</button>
+      <button type="button" id="copyLink" class="btn-secondary">メンバー用のリンクをコピー</button>
       <p class="key-gate-warning">この画面は一度しか表示されません。すべての端末と控えを失うと、運営者でもデータを復元できません。</p>
       <label class="key-gate-check"><input type="checkbox" required> 店舗キーを安全な場所に控えました</label>`,
     async () => {

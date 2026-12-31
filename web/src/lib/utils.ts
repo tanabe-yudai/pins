@@ -3,12 +3,15 @@
  */
 
 /**
- * Format date string to Japanese locale
+ * Format date string to Japanese locale, without the seconds
  * @param dateString - ISO date string
  */
 export function formatDate(dateString: string | null | undefined): string {
   if (!dateString) return '-';
-  return new Date(dateString).toLocaleString('ja-JP');
+  return new Date(dateString).toLocaleString('ja-JP', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 }
 
 /**

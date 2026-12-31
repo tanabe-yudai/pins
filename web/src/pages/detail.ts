@@ -7,8 +7,9 @@ import { toast } from '../lib/toast';
 import { confirmAndDeletePin } from '../lib/pins';
 import { getElementById, formatDate, showEmptyState } from '../lib/utils';
 import { setSanitizedContent } from '../lib/sanitize';
+import { icon } from '../lib/icons';
 import { initPage } from '../lib/page';
-import { getUseCase } from '../lib/useCase';
+import { getUseCase, statusBadge } from '../lib/useCase';
 import type { User } from '../lib/auth';
 import type { HistoryEntry, PinWithHistory } from '../types';
 
@@ -49,22 +50,13 @@ async function loadPinDetail(): Promise<void> {
 async function displayPinDetail(pin: PinWithHistory): Promise<void> {
   const useCase = getUseCase();
   const detailHtml = `
-    <div class="detail-section">
-      <div class="detail-header">
-        <h2>${useCase.words.item} #${pin.id}</h2>
-        <span class="status-badge ${pin.status}">${useCase.statuses[pin.status]?.label ?? pin.status}</span>
+    <div class="detail-main">
+    <div class="detail-section detail-info">
+      <div class="order-header">
+        <span class="order-id">${useCase.words.item} #${pin.id}</span>
+        ${statusBadge(pin.status)}
       </div>
-
-      ${
-        pin.customer_name
-          ? `
-      <div class="detail-row">
-        <div class="detail-label">${useCase.words.person}</div>
-        <div class="detail-value">${pin.customer_name}</div>
-      </div>
-      `
-          : ''
-      }
+      <h2>${pin.customer_name || pin.address}</h2>
 
       <div class="detail-row">
         <div class="detail-label">住所</div>
@@ -94,19 +86,10 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
         <div class="detail-value">${formatDate(pin.updated_at)}</div>
       </div>
 
-      <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem;">
-        <button id="navButton" class="btn-primary">
-          🗺️ ナビゲーションを起動
-        </button>
-        <button id="deleteButton" style="background: #dc3545; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 0.5rem; cursor: pointer; font-size: 1rem; font-weight: 500;">
-          🗑️ 削除
-        </button>
+      <div class="detail-actions">
+        <button id="navButton" class="btn-primary">${icon('navigation')}ナビを起動</button>
+        <button id="deleteButton" class="btn-secondary btn-danger">${icon('trash')}削除</button>
       </div>
-    </div>
-
-    <div class="detail-section">
-      <h3>地図</h3>
-      <div id="map" style="height: 400px; margin-top: 1rem;"></div>
     </div>
 
     ${
@@ -117,7 +100,7 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
       <form id="entryForm">
         ${useCase.entryForm.html}
         <button type="submit" class="btn-primary" id="entrySubmit"></button>
-        <button type="button" class="btn-entry" id="entryCancel">キャンセル</button>
+        <button type="button" class="btn-secondary" id="entryCancel">キャンセル</button>
       </form>
     </div>
     `
@@ -127,6 +110,11 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
     <div class="detail-section">
       <h3>${useCase.words.history}</h3>
       <div id="historyList"></div>
+    </div>
+    </div>
+
+    <div class="detail-map">
+      <div id="map"></div>
     </div>
   `;
 
@@ -158,12 +146,7 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
     }
   } else {
     // Hide map for address-only pins (coordinates are 0,0)
-    const mapElement = getElementById('map');
-    mapElement.style.display = 'none';
-    const mapSection = mapElement.parentElement;
-    if (mapSection) {
-      mapSection.style.display = 'none';
-    }
+    getElementById('map').parentElement?.remove();
   }
 
   // Display history
@@ -173,16 +156,16 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
       item => `
       <div class="history-item">
         <div class="history-status">
-          <span class="status-badge ${item.status}">${useCase.statuses[item.status]?.label ?? item.status}</span>
+          ${statusBadge(item.status)}
+          <span class="history-time">${formatDate(item.changed_at)}</span>
         </div>
         ${useCase.historyHtml(item, pin)}
-        <div class="history-time">${formatDate(item.changed_at)}</div>
         ${
           useCase.entryForm?.fill
             ? `
         <div class="history-actions">
-          <button type="button" class="btn-entry" data-action="edit">修正</button>
-          <button type="button" class="btn-entry btn-entry-delete" data-action="delete">削除</button>
+          <button type="button" class="btn-secondary" data-action="edit">${icon('pencil')}修正</button>
+          <button type="button" class="btn-secondary btn-danger" data-action="delete">${icon('trash')}削除</button>
         </div>
         `
             : ''
@@ -295,7 +278,7 @@ async function handleDeletePin(): Promise<void> {
  */
 async function init(): Promise<void> {
   ({ user } = await initPage(useCase => useCase.titles.detail));
-  getElementById('backLink').textContent = `← ${getUseCase().words.item}一覧に戻る`;
+  getElementById('backLink').innerHTML = `${icon('arrowLeft')}${getUseCase().words.item}一覧`;
 
   loadPinDetail();
 }

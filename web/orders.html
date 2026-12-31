@@ -7,21 +7,17 @@
 <body>
     <!-- include: navbar.html -->
 
-    <div class="container">
-        <h2 id="heading"></h2>
-        
-        <div class="filter-section" id="filters"></div>
-
-        <div class="layout">
-            <div class="list-section">
-                <div id="ordersList"></div>
-            </div>
-
-            <div class="map-section">
-                <div id="map"></div>
-            </div>
+    <main class="map-page">
+        <div class="panel">
+            <h2 id="heading"></h2>
+            <div class="filter-section" id="filters"></div>
+            <div id="ordersList"></div>
         </div>
-    </div>
+
+        <div class="map-section">
+            <div id="map"></div>
+        </div>
+    </main>
 
     <script type="module" src="/src/pages/orders.ts"></script>
 </body>

@@ -1,15 +1,15 @@
     <nav class="navbar">
-        <div class="container">
-            <h1><a href="orders.html" class="site-title" id="siteTitle"></a></h1>
-            <div class="nav-links">
-                <a href="index.html">地図・登録</a>
-                <a href="orders.html"><span id="listLink">案件一覧</span></a>
-                <a href="members.html" id="membersLink" hidden>メンバー</a>
-                <span id="userDisplay" class="user-display"></span>
-                <button id="logoutBtn" class="btn-logout" title="ログアウト">🚪</button>
-                <button class="theme-toggle" id="themeToggle" aria-label="テーマ切り替え">
-                    <span class="theme-icon"></span>
-                </button>
-            </div>
+        <h1><a href="orders.html" class="site-title" id="siteTitle"></a></h1>
+        <div class="nav-links">
+            <a href="index.html"><span data-icon="map"></span>地図・登録</a>
+            <a href="orders.html"><span data-icon="list"></span><span id="listLink">案件一覧</span></a>
+            <a href="members.html" id="membersLink" hidden><span data-icon="users"></span>メンバー</a>
+        </div>
+        <div class="nav-tools">
+            <span id="userDisplay" class="user-display"></span>
+            <button class="btn-icon theme-toggle" id="themeToggle" aria-label="テーマ切り替え">
+                <span data-icon="sun"></span><span data-icon="moon"></span>
+            </button>
+            <button class="btn-icon" id="logoutBtn" title="ログアウト" aria-label="ログアウト"><span data-icon="logOut"></span></button>
         </div>
     </nav>

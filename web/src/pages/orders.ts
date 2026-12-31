@@ -8,8 +8,9 @@ import { getElementById, showEmptyState } from '../lib/utils';
 import { confirmAndDeletePin, loadListedPins } from '../lib/pins';
 import { AUTO_REFRESH_INTERVAL } from '../lib/config';
 import { setSanitizedContent } from '../lib/sanitize';
+import { icon } from '../lib/icons';
 import { initPage } from '../lib/page';
-import { getUseCase } from '../lib/useCase';
+import { getUseCase, statusBadge } from '../lib/useCase';
 import type { ListedPin } from '../types';
 
 // State
@@ -57,18 +58,16 @@ function displayPins(): void {
   const html = filteredPins
     .map(
       pin => `
-      <div class="order-card status-${pin.status}" data-order-id="${pin.id}">
+      <div class="order-card" data-order-id="${pin.id}">
         <div class="order-header">
           <span class="order-id">#${pin.id}</span>
-          <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <span class="status-badge ${pin.status}">${useCase.statuses[pin.status]?.label ?? pin.status}</span>
-            <button class="btn-delete" data-delete="${pin.id}" title="削除" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; color: #dc3545; padding: 0.25rem;">🗑️</button>
-          </div>
+          ${statusBadge(pin.status)}
+          <button class="btn-icon btn-delete" data-delete="${pin.id}" title="削除" aria-label="削除">${icon('trash')}</button>
         </div>
-        ${pin.customer_name ? `<div style="font-weight: 600; font-size: 1.1rem; margin-bottom: 0.25rem;">${pin.customer_name}</div>` : ''}
+        ${pin.customer_name ? `<div class="order-name">${pin.customer_name}</div>` : ''}
         <div class="order-address">${pin.address}</div>
         <div class="order-meta">${useCase.summaryHtml(pin)}</div>
-        ${pin.note ? `<div style="margin-top: 0.5rem; font-size: 0.9rem; color: #777;">📝 ${pin.note}</div>` : ''}
+        ${pin.note ? `<div class="order-note">${icon('note')}<span>${pin.note}</span></div>` : ''}
       </div>
     `
     )

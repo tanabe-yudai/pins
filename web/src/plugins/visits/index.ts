@@ -4,10 +4,10 @@
  * Each visit is an entry in the history of its pin with the status "visited". The number of
  * visits and the last date are derived from these entries.
  */
+import { icon } from '../../lib/icons';
 import type { UseCase, WebPlugin } from '../../lib/plugin';
 import { getElementById } from '../../lib/utils';
 import type { HistoryEntry, ListedPin } from '../../types';
-import './visits.css';
 
 type VisitContents = {
   /** YYYY-MM-DD */
@@ -46,8 +46,8 @@ const useCase: UseCase<object, VisitContents> = {
   id: 'visits',
   name: '訪問記録',
   statuses: {
-    planned: { label: '未訪問', color: '#f39c12' },
-    visited: { label: '訪問済', color: '#2ecc71' },
+    planned: { label: '未訪問', color: '#f59e0b' },
+    visited: { label: '訪問済', color: '#16a34a' },
   },
   words: { item: '訪問先', place: '訪問先', person: 'お名前', history: '訪問の記録' },
   titles: { register: '訪問先登録', list: '訪問先一覧', detail: '訪問先詳細' },
@@ -92,12 +92,14 @@ const useCase: UseCase<object, VisitContents> = {
   compare: (a, b) => lastVisit(a).localeCompare(lastVisit(b)),
 
   summaryHtml: pin => `
-    <span>👋 訪問 ${countVisits(pin)}回</span>
-    <span>📅 最終 ${formatDay(lastVisit(pin))}</span>`,
+    <span>${icon('footprints')}訪問 ${countVisits(pin)}回</span>
+    <span>${icon('calendar')}最終 ${formatDay(lastVisit(pin))}</span>`,
 
   popupHtml: pin => `
-    <div style="margin-bottom: 8px; font-size: 15px;"><strong style="color: #000000 !important;">訪問回数:</strong> <span style="color: #006600 !important; font-weight: 800;">${countVisits(pin)}回</span></div>
-    <div style="margin-bottom: 8px; font-size: 15px;"><strong style="color: #000000 !important;">最終訪問日:</strong> <span style="color: #000000 !important;">${formatDay(lastVisit(pin))}</span></div>`,
+    <div class="order-meta">
+      <span>${icon('footprints')}訪問 ${countVisits(pin)}回</span>
+      <span>${icon('calendar')}最終 ${formatDay(lastVisit(pin))}</span>
+    </div>`,
 
   detailHtml: pin => `
     <div class="detail-row">
@@ -114,9 +116,9 @@ const useCase: UseCase<object, VisitContents> = {
     history.filter(isVisit).sort((a, b) => b.visited_on.localeCompare(a.visited_on)),
 
   historyHtml: ({ visited_on, staff, note }) => `
-    <div style="margin-top: 0.5rem; font-weight: 600;">訪問日: ${formatDay(visited_on)}</div>
-    ${staff ? `<div>担当者: ${staff}</div>` : ''}
-    ${note ? `<div style="margin-top: 0.5rem; white-space: pre-wrap;">${note}</div>` : ''}`,
+    <div class="history-title">${formatDay(visited_on)}</div>
+    ${staff ? `<div class="history-by">担当 ${staff}</div>` : ''}
+    ${note ? `<p class="history-note">${note}</p>` : ''}`,
 };
 
 export const visits: WebPlugin = { useCases: [useCase] };

@@ -27,7 +27,7 @@ function applyTheme(theme: Theme): void {
   // Update meta theme-color for mobile browsers
   const metaThemeColor = document.querySelector('meta[name="theme-color"]');
   if (metaThemeColor) {
-    metaThemeColor.setAttribute('content', effectiveTheme === 'dark' ? '#111827' : '#ffffff');
+    metaThemeColor.setAttribute('content', effectiveTheme === 'dark' ? '#1c1c1b' : '#ffffff');
   }
 }
 

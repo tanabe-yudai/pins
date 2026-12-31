@@ -1,46 +1,73 @@
 /**
- * Login page
+ * Login page: a card in front of a large pin
  */
 
-.auth-container {
-  max-width: 400px;
-  margin: 2rem auto;
+/* Without this, the overflow of the body would apply to the window instead */
+html:has(.login-page) {
+  overflow: hidden;
 }
 
-.auth-header {
-  text-align: center;
-  margin-bottom: 2rem;
+.login-page {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  padding: 1rem;
+  background: #e5432d;
 }
 
-.btn-login {
-  display: block;
-  box-sizing: border-box;
+[data-theme='dark'] .login-page {
+  background: #a92c1a;
+}
+
+.login-page::before {
+  content: '';
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: min(150vw, 70vh);
+  aspect-ratio: 1;
+  border-radius: 50% 50% 0;
+  background: rgb(0 0 0 / 0.1);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.login-page .theme-toggle {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  color: #ffffff;
+}
+
+.login-page .theme-toggle:hover {
+  background: rgb(0 0 0 / 0.15);
+}
+
+.login-card {
+  position: relative;
+  display: grid;
+  gap: 2rem;
   width: 100%;
-  text-align: center;
-  text-decoration: none;
-  padding: 0.75rem 1rem;
-  background: var(--color-primary, #3498db);
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: 500;
-  transition: background 0.2s;
+  max-width: 24rem;
+  padding: 2.5rem 1.75rem 1.75rem;
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-primary);
+  box-shadow: var(--shadow-lg);
 }
 
-.btn-login:hover {
-  background: var(--color-primary-hover, #2980b9);
+.login-card .site-title {
+  justify-content: center;
+  font-size: 2rem;
 }
 
 .error-message {
-  background: #fee2e2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  padding: 0.75rem;
-  border-radius: 4px;
-  margin-bottom: 1rem;
   display: none;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-error) 12%, var(--color-bg-primary));
+  color: var(--color-error);
 }
 
 .error-message.show {
