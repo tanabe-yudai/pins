@@ -2,6 +2,7 @@
 
 [![日本語](https://img.shields.io/badge/lang-ja-red.svg)](README.md)
 
+[![CI](https://github.com/tanabe-yudai/pins/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/tanabe-yudai/pins/actions/workflows/ci.yml)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/tanabe-yudai/pins?include_prereleases)](https://github.com/tanabe-yudai/pins/releases)
 ![Node.js 26](https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white)
