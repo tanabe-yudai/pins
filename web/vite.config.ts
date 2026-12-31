@@ -12,7 +12,7 @@ for (const [key, value] of Object.entries(process.env)) {
   }
 }
 
-const PARTIALS_DIR = resolve(__dirname, 'src/partials');
+const PARTIALS_DIR = resolve(import.meta.dirname, 'src/partials');
 
 /**
  * Replaces `<!-- include: name.html -->` with src/partials/name.html,
@@ -74,13 +74,13 @@ export default defineConfig({
     outDir: 'dist',
     rollupOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        orders: resolve(__dirname, 'orders.html'),
-        delivery: resolve(__dirname, 'delivery.html'),
-        detail: resolve(__dirname, 'detail.html'),
-        members: resolve(__dirname, 'members.html'),
-        plugin: resolve(__dirname, 'plugin.html'),
-        login: resolve(__dirname, 'login.html'),
+        main: resolve(import.meta.dirname, 'index.html'),
+        orders: resolve(import.meta.dirname, 'orders.html'),
+        delivery: resolve(import.meta.dirname, 'delivery.html'),
+        detail: resolve(import.meta.dirname, 'detail.html'),
+        members: resolve(import.meta.dirname, 'members.html'),
+        plugin: resolve(import.meta.dirname, 'plugin.html'),
+        login: resolve(import.meta.dirname, 'login.html'),
       },
     },
   },
