@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
-import { VALID_STATUSES, isValidStatus } from '../types';
+import type { UseCase } from '../plugin';
 
 // Security: Maximum allowed string length
 const MAX_ADDRESS_LENGTH = 500;
@@ -69,7 +69,7 @@ export function validateKeyId(req: Request, _res: Response, next: NextFunction):
 }
 
 /**
- * Validate the body of a status update request
+ * Validate the body of a status update request. Must run after storeMiddleware.
  */
 export function validateStatus(req: Request, _res: Response, next: NextFunction): void {
   const { status, encrypted_data } = req.body;
@@ -77,11 +77,9 @@ export function validateStatus(req: Request, _res: Response, next: NextFunction)
   if (!status) {
     throw new AppError('ステータスは必須です', 400);
   }
-  if (!isValidStatus(status)) {
-    throw new AppError(
-      `ステータスは ${VALID_STATUSES.join(', ')} のいずれかを指定してください`,
-      400
-    );
+  const { statuses } = req.useCase as UseCase;
+  if (!statuses.includes(status)) {
+    throw new AppError(`ステータスは ${statuses.join(', ')} のいずれかを指定してください`, 400);
   }
   if (encrypted_data !== undefined && encrypted_data !== null) {
     assertEncrypted(encrypted_data);

@@ -2,18 +2,26 @@
  * Delivery page (delivery.html)
  * Requires authentication
  */
-import * as api from '../lib/api';
-import { openNavigation } from '../lib/map';
-import { toast } from '../lib/toast';
-import { sortOrders } from '../lib/orders';
-import { getElementById, formatCurrency, formatDate, showEmptyState } from '../lib/utils';
-import { APP_LABELS, STATUS_LABELS, AUTO_REFRESH_INTERVAL } from '../lib/config';
-import { setSanitizedContent } from '../lib/sanitize';
-import { initPage } from '../lib/page';
-import type { Order, OrderStatus } from '../types';
+import * as api from '../../lib/api';
+import { openNavigation } from '../../lib/map';
+import { toast } from '../../lib/toast';
+import { getElementById, formatCurrency, formatDate, showEmptyState } from '../../lib/utils';
+import { APP_LABELS, AUTO_REFRESH_INTERVAL } from '../../lib/config';
+import { setSanitizedContent } from '../../lib/sanitize';
+import { initPage } from '../../lib/page';
+import { getUseCase } from '../../lib/useCase';
+import {
+  compareOrders,
+  STATUSES,
+  USE_CASE_ID,
+  type DeliveryContents,
+  type DeliveryHistory,
+  type Order,
+  type OrderStatus,
+} from '.';
 
 /** Button that moves an order to its next status */
-const NEXT_ACTIONS: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>> = {
+const NEXT_ACTIONS: Partial<Record<string, { status: OrderStatus; label: string }>> = {
   pending: { status: 'delivering', label: '🚚 配達開始' },
   delivering: { status: 'delivered', label: '✅ 出前済' },
   delivered: { status: 'completed', label: '🍽️ 下げ膳済' },
@@ -27,7 +35,7 @@ let orders: Order[] = [];
  */
 async function loadOrders(): Promise<void> {
   try {
-    orders = await api.getOrders();
+    orders = await api.getPins<DeliveryContents>();
     displayOrders();
   } catch (error) {
     console.error('Error loading orders:', error);
@@ -39,7 +47,7 @@ async function loadOrders(): Promise<void> {
  * Display orders list
  */
 function displayOrders(): void {
-  const activeOrders = sortOrders(orders.filter(order => order.status !== 'completed'));
+  const activeOrders = orders.filter(order => order.status !== 'completed').sort(compareOrders);
   const deliveryList = getElementById('deliveryList');
 
   if (activeOrders.length === 0) {
@@ -54,7 +62,7 @@ function displayOrders(): void {
       <div class="delivery-card" data-order-id="${order.id}">
         <div class="order-header">
           <span class="order-id">#${order.id}</span>
-          <span class="status-badge ${order.status}">${STATUS_LABELS[order.status]}</span>
+          <span class="status-badge ${order.status}">${STATUSES[order.status as OrderStatus].label}</span>
         </div>
         ${order.customer_name ? `<div class="delivery-customer-name">${order.customer_name}</div>` : ''}
         <div class="order-address" style="margin: 0.5rem 0; font-size: 1.1rem;">
@@ -163,7 +171,7 @@ function handleReceivedAmountInput(event: Event): void {
  * Update order status
  */
 async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<void> {
-  if (!confirm(`ステータスを「${STATUS_LABELS[newStatus]}」に変更しますか？`)) {
+  if (!confirm(`ステータスを「${STATUSES[newStatus].label}」に変更しますか？`)) {
     return;
   }
 
@@ -174,11 +182,8 @@ async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<vo
     );
     const receivedAmount = receivedAmountInput ? parseInt(receivedAmountInput.value) || null : null;
 
-    await api.updateOrderStatus(orderId, {
-      status: newStatus,
-      note: null,
-      received_amount: receivedAmount,
-    });
+    const contents: DeliveryHistory = { note: null, received_amount: receivedAmount };
+    await api.updateStatus(orderId, newStatus, receivedAmount === null ? null : contents);
     toast.success('ステータスを更新しました');
     loadOrders();
   } catch (error) {
@@ -192,6 +197,10 @@ async function updateStatus(orderId: string, newStatus: OrderStatus): Promise<vo
  */
 async function init(): Promise<void> {
   await initPage(APP_LABELS.pageDeliveryUpdate);
+  if (getUseCase().id !== USE_CASE_ID) {
+    window.location.href = 'orders.html';
+    return;
+  }
 
   // Initial load
   loadOrders();

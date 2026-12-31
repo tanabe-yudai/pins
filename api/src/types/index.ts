@@ -6,16 +6,14 @@
 // Order Types
 // ========================================
 
-/** Order status enum */
-export type OrderStatus = 'pending' | 'delivering' | 'delivered' | 'completed';
-
 /**
- * Order entity from database.
+ * Order entity from database. The statuses depend on the use case (see plugin.ts).
  * The contents are in encrypted_data, which only browsers with the store key can read.
  * The nullable plaintext fields are only set on orders created before encryption.
  */
 export interface Order {
   id: number;
+  use_case: string;
   encrypted_data: string | null;
   customer_name: string | null;
   address: string | null;
@@ -25,7 +23,7 @@ export interface Order {
   eta: Date | null;
   duration: number | null;
   note: string | null;
-  status: OrderStatus;
+  status: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -34,7 +32,7 @@ export interface Order {
 export interface StatusHistory {
   id: number;
   order_id: number;
-  status: OrderStatus;
+  status: string;
   encrypted_data: string | null;
   note: string | null;
   received_amount: number | null;
@@ -57,7 +55,7 @@ export interface OrderContentsRequest {
 
 /** Request to update order status */
 export interface UpdateStatusRequest {
-  status: OrderStatus;
+  status: string;
   encrypted_data?: string | null;
 }
 
@@ -83,23 +81,6 @@ export interface HealthResponse {
   status: string;
   timestamp: string;
   database: string;
-}
-
-// ========================================
-// Validation Types
-// ========================================
-
-/** Valid order statuses array */
-export const VALID_STATUSES: readonly OrderStatus[] = [
-  'pending',
-  'delivering',
-  'delivered',
-  'completed',
-] as const;
-
-/** Check if a string is a valid OrderStatus */
-export function isValidStatus(status: string): status is OrderStatus {
-  return VALID_STATUSES.includes(status as OrderStatus);
 }
 
 // ========================================

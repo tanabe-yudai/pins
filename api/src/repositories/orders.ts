@@ -1,5 +1,7 @@
 /**
  * Database access for orders and their status history.
+ * An order is any pin on the map: what it stands for depends on its use case. Each function
+ * only finds the orders of the given use case.
  */
 import db, { withTransaction } from '../config/database';
 import {
@@ -10,6 +12,7 @@ import {
   StatusHistory,
   UpdateStatusRequest,
 } from '../types';
+import type { UseCase } from '../plugin';
 
 async function addHistory(
   orderId: number,
@@ -22,14 +25,23 @@ async function addHistory(
 }
 
 /** All orders, newest first */
-export async function findAllOrders(): Promise<Order[]> {
-  const result = await db.query<Order>('SELECT * FROM orders ORDER BY created_at DESC');
+export async function findAllOrders(useCase: string): Promise<Order[]> {
+  const result = await db.query<Order>(
+    'SELECT * FROM orders WHERE use_case = $1 ORDER BY created_at DESC',
+    [useCase]
+  );
   return result.rows;
 }
 
 /** One order with its status history (newest first), or null if it does not exist */
-export async function findOrderWithHistory(id: string): Promise<OrderWithHistory | null> {
-  const result = await db.query<Order>('SELECT * FROM orders WHERE id = $1', [id]);
+export async function findOrderWithHistory(
+  useCase: string,
+  id: string
+): Promise<OrderWithHistory | null> {
+  const result = await db.query<Order>('SELECT * FROM orders WHERE id = $1 AND use_case = $2', [
+    id,
+    useCase,
+  ]);
   if (result.rows.length === 0) return null;
 
   const history = await db.query<StatusHistory>(
@@ -39,17 +51,20 @@ export async function findOrderWithHistory(id: string): Promise<OrderWithHistory
   return { ...result.rows[0], history: history.rows };
 }
 
-/** Create a pending order together with its first history entry */
-export function createOrder(order: OrderContentsRequest): Promise<Order> {
+/** Create an order in the first status of the use case, together with its first history entry */
+export function createOrder(
+  { id: useCase, statuses }: UseCase,
+  order: OrderContentsRequest
+): Promise<Order> {
   return withTransaction(async () => {
     const result = await db.query<Order>(
-      `INSERT INTO orders (encrypted_data, status)
-       VALUES ($1, 'pending')
+      `INSERT INTO orders (use_case, encrypted_data, status)
+       VALUES ($1, $2, $3)
        RETURNING *`,
-      [order.encrypted_data]
+      [useCase, order.encrypted_data, statuses[0]]
     );
     const created = result.rows[0];
-    await addHistory(created.id, { status: 'pending' });
+    await addHistory(created.id, { status: statuses[0] });
     return created;
   });
 }
@@ -59,26 +74,31 @@ const CLEAR_PLAINTEXT = `customer_name = NULL, address = NULL, lat = NULL, lng =
          amount = NULL, eta = NULL, duration = NULL, note = NULL`;
 
 /** Replace the contents of an order */
-export async function updateOrder(id: string, order: OrderContentsRequest): Promise<Order | null> {
+export async function updateOrder(
+  useCase: string,
+  id: string,
+  order: OrderContentsRequest
+): Promise<Order | null> {
   const result = await db.query<Order>(
     `UPDATE orders
      SET encrypted_data = $1, ${CLEAR_PLAINTEXT}, updated_at = NOW()
-     WHERE id = $2
+     WHERE id = $2 AND use_case = $3
      RETURNING *`,
-    [order.encrypted_data, id]
+    [order.encrypted_data, id, useCase]
   );
   return result.rows[0] ?? null;
 }
 
 /** IDs of the orders that still have plaintext, in the order or in its history */
-export async function findPlaintextOrderIds(): Promise<number[]> {
+export async function findPlaintextOrderIds(useCase: string): Promise<number[]> {
   const result = await db.query<{ id: number }>(
     `SELECT id FROM orders o
-     WHERE encrypted_data IS NULL OR EXISTS (
+     WHERE use_case = $1 AND (encrypted_data IS NULL OR EXISTS (
          SELECT 1 FROM status_history h
          WHERE h.order_id = o.id AND num_nonnulls(h.note, h.received_amount) > 0
-       )
-     ORDER BY id`
+       ))
+     ORDER BY id`,
+    [useCase]
   );
   return result.rows.map(row => row.id);
 }
@@ -88,6 +108,7 @@ export async function findPlaintextOrderIds(): Promise<number[]> {
  * Contents that are already encrypted are kept, so it is safe to run twice.
  */
 export function encryptOrder(
+  useCase: string,
   id: string,
   { encrypted_data, history }: EncryptOrderRequest
 ): Promise<boolean> {
@@ -95,8 +116,8 @@ export function encryptOrder(
     const result = await db.query(
       `UPDATE orders
        SET encrypted_data = COALESCE(encrypted_data, $1), ${CLEAR_PLAINTEXT}
-       WHERE id = $2`,
-      [encrypted_data, id]
+       WHERE id = $2 AND use_case = $3`,
+      [encrypted_data, id, useCase]
     );
     if (result.rowCount === 0) return false;
 
@@ -113,13 +134,17 @@ export function encryptOrder(
 }
 
 /** Change the status and record it in the history */
-export function updateOrderStatus(id: string, change: UpdateStatusRequest): Promise<Order | null> {
+export function updateOrderStatus(
+  useCase: string,
+  id: string,
+  change: UpdateStatusRequest
+): Promise<Order | null> {
   return withTransaction(async () => {
     const result = await db.query<Order>(
       `UPDATE orders SET status = $1, updated_at = NOW()
-       WHERE id = $2
+       WHERE id = $2 AND use_case = $3
        RETURNING *`,
-      [change.status, id]
+      [change.status, id, useCase]
     );
     if (result.rows.length === 0) return null;
 
@@ -130,7 +155,10 @@ export function updateOrderStatus(id: string, change: UpdateStatusRequest): Prom
 }
 
 /** Delete an order; its history is removed by ON DELETE CASCADE */
-export async function deleteOrder(id: string): Promise<boolean> {
-  const result = await db.query('DELETE FROM orders WHERE id = $1', [id]);
+export async function deleteOrder(useCase: string, id: string): Promise<boolean> {
+  const result = await db.query('DELETE FROM orders WHERE id = $1 AND use_case = $2', [
+    id,
+    useCase,
+  ]);
   return result.rowCount === 1;
 }
