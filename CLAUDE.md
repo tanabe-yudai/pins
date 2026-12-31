@@ -13,7 +13,7 @@
 
 ## プロジェクト概要
 
-Pin-Deliは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API（プラグインで差し替え可能）、住所→座標のAPIはOpenStreetMap Nominatimを使います。
+Pinsは、配達先を地図上にピン留めして配達状況をリアルタイムで可視化する軽量Webアプリです。地図表示と逆ジオコーディング（地図クリック→住所）はブラウザからGoogle Maps API（プラグインで差し替え可能）、住所→座標のAPIはOpenStreetMap Nominatimを使います。
 
 ## よく使うコマンド
 
@@ -62,7 +62,7 @@ npm run type-check && npm run lint
 ## アーキテクチャ
 
 ```plain
-pin-deli/
+pins/
 ├── api/                    # Express.js REST API (ポート 3001)
 │   ├── src/
 │   │   ├── server.ts       # エントリーポイント（OIDC初期化とlisten）

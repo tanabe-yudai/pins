@@ -34,7 +34,7 @@ export const AUTO_REFRESH_INTERVAL = 30000;
 /** Application text labels (from environment variables with fallbacks) */
 export const APP_LABELS = {
   // Site title
-  siteTitle: import.meta.env.VITE_SITE_TITLE || 'Pin-Deli',
+  siteTitle: import.meta.env.VITE_SITE_TITLE || 'Pins',
   siteTitleIcon: import.meta.env.VITE_SITE_TITLE_ICON || '📍',
 
   // Navigation

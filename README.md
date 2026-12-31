@@ -1,8 +1,8 @@
-# 📍 Pin-Deli
+# 📍 Pins
 
 [![ja](https://img.shields.io/badge/lang-ja-red.svg)](README.ja.md)
 
-Pin-Deli is a lightweight web app that pins delivery destinations on a map and visualizes delivery status in real-time.
+Pins is a lightweight web app that pins delivery destinations on a map and visualizes delivery status in real-time.
 
 ## Features
 
@@ -34,8 +34,8 @@ Pin-Deli is a lightweight web app that pins delivery destinations on a map and v
 
 ```bash
 # Clone repository
-git clone https://github.com/tanabe-yudai/pin-deli.git
-cd pin-deli
+git clone https://github.com/tanabe-yudai/pins.git
+cd pins
 
 # Configure environment variables
 cp .env.example .env
@@ -64,8 +64,8 @@ Production environment includes automatic HTTPS with Let's Encrypt.
 # Install Docker & Docker Compose
 
 # Clone repository
-git clone https://github.com/tanabe-yudai/pin-deli.git
-cd pin-deli
+git clone https://github.com/tanabe-yudai/pins.git
+cd pins
 ```
 
 ### 2. Configure Environment Variables
@@ -167,7 +167,7 @@ The app can also keep a record of visits instead of deliveries. An administrator
 
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
-| `VITE_SITE_TITLE` | Pin-Deli | Site title |
+| `VITE_SITE_TITLE` | Pins | Site title |
 | `VITE_SITE_TITLE_ICON` | 📍 | Site icon |
 | `DB_USER` | postgres | Database user |
 | `DB_PASSWORD` | postgres | Database password |

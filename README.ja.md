@@ -1,8 +1,8 @@
-# 📍 Pin-Deli
+# 📍 Pins
 
 [![en](https://img.shields.io/badge/lang-en-blue.svg)](README.md)
 
-Pin-Deli は、出前先を地図にピン留めして配達状況を可視化する軽量なWebアプリです。
+Pins は、出前先を地図にピン留めして配達状況を可視化する軽量なWebアプリです。
 
 ## 特徴
 
@@ -34,8 +34,8 @@ Pin-Deli は、出前先を地図にピン留めして配達状況を可視化�
 
 ```bash
 # リポジトリをクローン
-git clone https://github.com/tanabe-yudai/pin-deli.git
-cd pin-deli
+git clone https://github.com/tanabe-yudai/pins.git
+cd pins
 
 # 環境変数を設定
 cp .env.example .env
@@ -64,8 +64,8 @@ docker compose exec api npm run seed
 # Docker & Docker Composeをインストール
 
 # リポジトリをクローン
-git clone https://github.com/tanabe-yudai/pin-deli.git
-cd pin-deli
+git clone https://github.com/tanabe-yudai/pins.git
+cd pins
 ```
 
 ### 2. 環境変数の設定
@@ -167,7 +167,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 | 変数 | デフォルト | 説明 |
 | ---- | --------- | ---- |
-| `VITE_SITE_TITLE` | Pin-Deli | サイトタイトル |
+| `VITE_SITE_TITLE` | Pins | サイトタイトル |
 | `VITE_SITE_TITLE_ICON` | 📍 | サイトアイコン |
 | `DB_USER` | postgres | DBユーザー |
 | `DB_PASSWORD` | postgres | DBパスワード |

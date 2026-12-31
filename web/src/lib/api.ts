@@ -1,5 +1,5 @@
 /**
- * API Client for Pin-Deli backend
+ * API Client for Pins backend
  */
 import { API_BASE_URL } from './config';
 import { getCsrfToken } from './auth';
