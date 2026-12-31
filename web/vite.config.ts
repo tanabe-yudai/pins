@@ -57,6 +57,7 @@ export default defineConfig({
         orders: resolve(__dirname, 'orders.html'),
         delivery: resolve(__dirname, 'delivery.html'),
         detail: resolve(__dirname, 'detail.html'),
+        members: resolve(__dirname, 'members.html'),
         login: resolve(__dirname, 'login.html'),
       },
     },

@@ -67,7 +67,7 @@ pin-deli/
 │   │   ├── routes/         # APIルート（orders, geocode, health, auth）
 │   │   ├── middleware/     # 認証・CSRF、バリデーション、エラー処理
 │   │   ├── repositories/   # SQL（orders, status_history）
-│   │   ├── services/       # 外部連携（oidc, keycloakAdmin, geocoding）とsession Cookie
+│   │   ├── services/       # 外部連携（oidc, geocoding）、session、access（権限の判定）
 │   │   ├── config/         # 環境変数（env.ts）、DB接続とトランザクション
 │   │   └── seed.ts         # サンプルデータ生成
 │   └── test/               # APIテスト（node:test、擬似IdP）
@@ -82,7 +82,8 @@ pin-deli/
 │   ├── orders.html         # 案件一覧
 │   ├── detail.html         # 案件詳細
 │   ├── delivery.html       # 配達員用モバイル画面
-│   └── login.html          # ログイン・初回パスワード変更
+│   ├── login.html          # ログイン
+│   └── members.html        # メンバーの招待と削除（管理者用）
 └── db/
     └── init.sql            # PostgreSQLスキーマ
 ```
@@ -115,13 +116,19 @@ pin-deli/
 | PUT | /api/orders/:id | 注文更新 |
 | PATCH | /api/orders/:id/status | ステータス更新（履歴記録付き） |
 | DELETE | /api/orders/:id | 注文削除（履歴も連動削除） |
+| GET | /api/members | 管理者とメンバーの一覧（管理者のみ） |
+| POST | /api/members | メンバーの招待（管理者のみ） |
+| DELETE | /api/members/:id | メンバーの削除（管理者のみ） |
 
 ## データベーススキーマ
 
-CASCADE削除で連携する2テーブル構成:
+`orders`と`status_history`はCASCADE削除で連携する:
 
 - `orders`: 注文データ本体、statusは列挙型（`pending`, `delivering`, `delivered`, `completed`）
 - `status_history`: ステータス変更の監査ログ
+- `users`: ログインしたユーザー。`(issuer, subject)`で識別し、メールアドレスでは識別しない
+- `invitations`: 招待したメールアドレスと、それでログインしたユーザー（初回ログイン時に紐づく）
+- `sessions`: ログインセッション（IDのハッシュ、ユーザー、有効期限）
 
 ## 環境変数
 
@@ -136,73 +143,52 @@ DB_NAME=pindeli
 - Web UI: <http://localhost> (開発: 3000, 本番: 80)
 - API: <http://localhost:3001>
 - PostgreSQL: localhost:5432
-- Keycloak: <http://localhost:8080>
 
 ## 認証機能
 
 ### 概要
 
-- **OIDC認証（必須）**: ユーザー管理はKeycloakで行い、アプリのDBにはユーザー情報を持たない。`OIDC_ENABLED=true`でないとログインできない
-- **ログイン**: 自前のログインフォームからKeycloakのDirect Access Grantを使う
-- **初回パスワード変更**: Keycloakで`UPDATE_PASSWORD`が必要なユーザーは、ログイン画面で変更する（Keycloak Admin APIを使用）
-- **セッション**: JWTをHttpOnly Cookieに保存し、CSRFトークンはCookieとヘッダーの一致で検証する
+- **OIDC認証（必須）**: 外部IdPでログインする（標準はGoogle）。`OIDC_ENABLED=true`でないとログインできない
+- **IdPの切り替え**: 標準のOIDC（discovery、認可コードフロー + PKCE）だけを使うため、`OIDC_*`環境変数の変更だけで切り替えられる（`email_verified`を返すIdPが必要）。IdP固有の処理は入れない
+- **招待制**: 管理者が`members.html`でメールアドレスを登録した人だけがログインできる。招待メールは送らない。削除するとセッションも終了する
+- **管理者**: 環境変数`ADMIN_EMAILS`で指定する。招待と削除ができるのは管理者だけ
+- **セッション**: アプリ独自のセッションを`sessions`テーブルに持つ（7日間）。IDはHttpOnly Cookieに、DBにはハッシュだけを保存する。IdPのトークンは保存しない
+- **CSRF**: CSRFトークンはCookieとヘッダーの一致で検証する
 
-### OIDC認証（Keycloak）の設定
+### Googleログインの設定
 
-1. **Keycloakの起動確認**
+1. [Google Cloud Console](https://console.cloud.google.com/auth/clients)でOAuthクライアントIDを作成する
+   - 種類: ウェブ アプリケーション
+   - 承認済みのリダイレクトURI: `http://localhost:3000/api/auth/oidc/callback`（本番は`https://<ドメイン>/api/auth/oidc/callback`）
 
-   ```bash
-   docker compose up -d keycloak
-   ```
-
-   <http://localhost:8080> にアクセスし、admin/admin でログイン
-
-2. **Realmの作成**
-
-   - 左上の "master" → "Create Realm"
-   - Realm name: `suzukiya`（`docker-compose.yml`の`OIDC_ISSUER_URL`に合わせる）
-
-3. **Clientの作成**
-
-   - Clients → Create client
-   - Client ID: `pindeli-app`
-   - Client authentication: ON
-   - Direct access grants: ON
-   - Valid redirect URIs: `http://localhost:3000/*`
-   - Web origins: `http://localhost:3000`
-
-4. **Client Secretの取得**
-
-   - Clients → pindeli-app → Credentials
-   - Client Secret をコピー
-
-5. **環境変数の設定**
+2. `.env`に設定する
 
    ```bash
-   # .envファイルに追加
    OIDC_ENABLED=true
-   OIDC_CLIENT_ID=pindeli-app
-   OIDC_CLIENT_SECRET=<コピーしたシークレット>
+   OIDC_ISSUER_URL=https://accounts.google.com
+   OIDC_CLIENT_ID=<クライアントID>
+   OIDC_CLIENT_SECRET=<クライアントシークレット>
    OIDC_CALLBACK_URL=http://localhost:3000/api/auth/oidc/callback
+   ADMIN_EMAILS=owner@example.com
    ```
 
-6. **APIの再起動**
+3. 既存のDBには`users`、`invitations`、`sessions`テーブルを追加する（新規のDBでは不要）
 
    ```bash
-   docker compose restart api
+   docker compose exec -T db psql -U postgres -d pindeli < db/migrations/003_add_login_tables.sql
    ```
+
+4. APIを作り直す: `docker compose up -d api`
 
 ### 認証APIエンドポイント
 
 | メソッド | エンドポイント | 説明 |
 | ------ | --------------- | ------ |
-| POST | /api/auth/login | ログイン |
-| POST | /api/auth/change-password | 初回パスワード変更 |
 | POST | /api/auth/logout | ログアウト |
 | GET | /api/auth/me | 現在ユーザー取得 |
 | GET | /api/auth/oidc | OIDC認証開始 |
 | GET | /api/auth/oidc/callback | OIDCコールバック |
-| GET | /api/auth/oidc/status | OIDC有効確認 |
+| GET | /api/auth/oidc/status | OIDC有効確認とIdPの表示名 |
 
 ## コミット規約
 

@@ -25,37 +25,7 @@
 
             <div id="errorMessage" class="error-message"></div>
 
-            <form id="loginForm" class="login-form">
-                <div class="form-group">
-                    <label for="username">ユーザー名</label>
-                    <input type="text" id="username" name="username" required autocomplete="username" autofocus>
-                </div>
-                <div class="form-group">
-                    <label for="password">パスワード</label>
-                    <input type="password" id="password" name="password" required autocomplete="current-password">
-                </div>
-                <button type="submit" class="btn-login" id="loginBtn">ログイン</button>
-            </form>
-
-            <form id="changePasswordForm" class="login-form" style="display: none;">
-                <p class="change-password-info">
-                    パスワードの変更が必要です。新しいパスワードを設定してください。
-                </p>
-                <div class="form-group">
-                    <label for="newPassword">新しいパスワード</label>
-                    <input type="password" id="newPassword" name="newPassword" required autocomplete="new-password" minlength="8" placeholder="8文字以上">
-                </div>
-                <div class="form-group">
-                    <label for="confirmPassword">新しいパスワード（確認）</label>
-                    <input type="password" id="confirmPassword" name="confirmPassword" required autocomplete="new-password" minlength="8" placeholder="もう一度入力してください">
-                </div>
-                <button type="submit" class="btn-login" id="changePasswordBtn">
-                    パスワードを変更してログイン
-                </button>
-                <button type="button" class="btn-back-to-login" id="backToLoginBtn">
-                    ← ログインに戻る
-                </button>
-            </form>
+            <a href="/api/auth/oidc" class="btn-login" id="loginBtn">ログイン</a>
         </div>
     </div>
 

@@ -111,12 +111,40 @@ export function isValidStatus(status: string): status is OrderStatus {
 }
 
 // ========================================
-// Authentication Types (JWT)
+// Authentication Types
 // ========================================
 
-/** User info extracted from Keycloak JWT claims */
-export interface TokenUser {
+/** What a user may do: administrators also manage the invitations */
+export type Role = 'admin' | 'member';
+
+/** A user in our database */
+export interface User {
+  id: number;
+  /** The user's ID at the IdP */
   sub: string;
   email: string;
+  name: string | null;
+  invited: boolean;
+}
+
+/** The user of a request */
+export interface CurrentUser extends User {
+  role: Role;
+}
+
+/** An email that may log in, and the user who has done so */
+export interface Invitation {
+  id: number;
+  email: string;
+  user_id: number | null;
+  invited_by: number;
+  created_at: Date;
+}
+
+/** User info from the IdP's ID token */
+export interface IdpUser {
+  sub: string;
+  email: string;
+  emailVerified: boolean;
   name?: string;
 }

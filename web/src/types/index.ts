@@ -41,6 +41,18 @@ export interface OrderWithHistory extends Order {
 }
 
 // ========================================
+// Member Types
+// ========================================
+
+/** Someone invited to the app */
+export interface Member {
+  id: number;
+  email: string;
+  user_id: number | null;
+  created_at: string;
+}
+
+// ========================================
 // API Types
 // ========================================
 

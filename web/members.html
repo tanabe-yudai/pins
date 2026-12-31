@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <!-- include: head.html -->
+    <title>メンバー</title>
+    <link rel="stylesheet" href="/src/styles/members.css">
+</head>
+<body>
+    <!-- include: navbar.html -->
+
+    <div class="container">
+        <h2>メンバー</h2>
+
+        <form id="inviteForm" class="invite-form card">
+            <label for="email">招待する人のGoogleアカウントのメールアドレス</label>
+            <div class="invite-fields">
+                <input type="email" id="email" required maxlength="254" autocomplete="off" placeholder="staff@example.com">
+                <button type="submit" class="btn-primary" id="inviteBtn">招待</button>
+            </div>
+            <p class="invite-note">招待メールは送信されません。登録したら、このアプリのURLを本人に伝えてください。</p>
+        </form>
+
+        <ul id="memberList" class="member-list"></ul>
+    </div>
+
+    <script type="module" src="/src/pages/members.ts"></script>
+</body>
+</html>

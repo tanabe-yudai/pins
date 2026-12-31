@@ -5,6 +5,7 @@ import { API_BASE_URL } from './config';
 import { getCsrfToken } from './auth';
 import { redirectToLogin } from './authGuard';
 import type {
+  Member,
   Order,
   OrderWithHistory,
   CreateOrderRequest,
@@ -142,4 +143,30 @@ export function deleteOrder(id: number | string): Promise<{ message: string; id:
   return request<{ message: string; id: number }>(`/orders/${id}`, {
     method: 'DELETE',
   });
+}
+
+// ========================================
+// Members API (administrators only)
+// ========================================
+
+/**
+ * Get the administrators' emails and the invited members
+ */
+export function getMembers(): Promise<{ admins: string[]; members: Member[] }> {
+  return request('/members');
+}
+
+/**
+ * Invite an email address
+ */
+export function inviteMember(email: string): Promise<Member> {
+  return request<Member>('/members', { method: 'POST', body: JSON.stringify({ email }) });
+}
+
+/**
+ * Remove a member
+ * @param id - Member ID
+ */
+export function deleteMember(id: number): Promise<{ message: string; id: number }> {
+  return request<{ message: string; id: number }>(`/members/${id}`, { method: 'DELETE' });
 }

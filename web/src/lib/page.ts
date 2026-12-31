@@ -18,6 +18,7 @@ export async function initPage(title: string): Promise<void> {
 
   const user = await requireAuth();
   getElementById('userDisplay').textContent = user.name || user.email;
+  getElementById('membersLink').hidden = user.role !== 'admin';
   getElementById('logoutBtn').addEventListener('click', async () => {
     await auth.logout();
     window.location.href = '/login.html';
