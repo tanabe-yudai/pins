@@ -1,0 +1,33 @@
+# Login server for local development only: its passwords are public.
+# See the idp service in docker-compose.yml
+issuer: http://localhost:5556/dex
+
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+oauth2:
+  skipApprovalScreen: true
+
+staticClients:
+  - id: pindeli-dev
+    name: Pin-Deli
+    secret: pindeli-dev-secret
+    redirectURIs:
+      - http://localhost:3000/api/auth/oidc/callback
+
+# The password of all users is "password"
+enablePasswordDB: true
+staticPasswords:
+  # Administrator (ADMIN_EMAILS)
+  - email: owner@example.com
+    username: 店長
+    userID: owner
+    hash: "$2a$10$EvUyboBeGhvt1ytGrnJsC.OqpVyftxKFYWX2phzz0CuJhthcOb5c2"
+  # Can log in after an invitation from the administrator
+  - email: staff@example.com
+    username: スタッフ
+    userID: staff
+    hash: "$2a$10$EvUyboBeGhvt1ytGrnJsC.OqpVyftxKFYWX2phzz0CuJhthcOb5c2"
