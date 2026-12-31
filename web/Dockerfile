@@ -25,8 +25,14 @@ RUN --mount=type=secret,id=VITE_API_KEY \
 # Production stage - serve with nginx
 FROM nginx:alpine
 
-# Copy nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Settings for a prebuilt image: the API's host:port, and a Google Maps API key
+# for when none was given at build time
+ENV API_UPSTREAM=api:3001 \
+    GOOGLE_MAPS_API_KEY="" \
+    NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|GOOGLE_MAPS_API_KEY)$"
+
+# The nginx image fills in the variables above at startup
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 # Copy built assets
 COPY --from=builder /app/dist /usr/share/nginx/html
