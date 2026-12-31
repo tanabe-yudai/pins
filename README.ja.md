@@ -196,7 +196,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 | `VITE_SITE_TITLE_ICON` | 📍 | サイトアイコン |
 | `DB_USER` | postgres | DBユーザー |
 | `DB_PASSWORD` | postgres | DBパスワード |
-| `DB_NAME` | pindeli | DB名 |
+| `DB_NAME` | pins | DB名 |
 | `TRUST_PROXY_HOPS` | 0 | APIの手前にあるリバースプロキシの数。アクセス回数の制限で接続元のIPを見分けるために使う |
 
 ### ビルド済みイメージ
@@ -233,7 +233,7 @@ cd web && npm install && npm start
 
 ```bash
 # PostgreSQLに接続
-docker compose exec db psql -U postgres -d pindeli
+docker compose exec db psql -U postgres -d pins
 
 # テーブル一覧
 \dt

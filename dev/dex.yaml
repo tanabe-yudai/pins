@@ -12,9 +12,9 @@ oauth2:
   skipApprovalScreen: true
 
 staticClients:
-  - id: pindeli-dev
-    name: Pin-Deli
-    secret: pindeli-dev-secret
+  - id: pins-dev
+    name: Pins
+    secret: pins-dev-secret
     redirectURIs:
       - http://localhost:3000/api/auth/oidc/callback
 

@@ -26,7 +26,7 @@ async function withClient(database: string, fn: (client: Client) => Promise<void
 }
 
 export async function createTestDatabase(): Promise<{ drop: () => Promise<void> }> {
-  const name = `pindeli_test_${process.pid}_${Date.now()}`;
+  const name = `pins_test_${process.pid}_${Date.now()}`;
   await withClient('postgres', async client => {
     await client.query(`CREATE DATABASE ${name}`);
   });

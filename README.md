@@ -196,7 +196,7 @@ The app can also keep a record of visits instead of deliveries. An administrator
 | `VITE_SITE_TITLE_ICON` | 📍 | Site icon |
 | `DB_USER` | postgres | Database user |
 | `DB_PASSWORD` | postgres | Database password |
-| `DB_NAME` | pindeli | Database name |
+| `DB_NAME` | pins | Database name |
 | `TRUST_PROXY_HOPS` | 0 | Reverse proxies in front of the API. Needed to tell IP addresses apart for the rate limits |
 
 ### Prebuilt Images
@@ -233,7 +233,7 @@ cd web && npm install && npm start
 
 ```bash
 # Connect to PostgreSQL
-docker compose exec db psql -U postgres -d pindeli
+docker compose exec db psql -U postgres -d pins
 
 # List tables
 \dt

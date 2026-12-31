@@ -3,7 +3,7 @@
  */
 import type { StoreKey } from './crypto';
 
-const DB_NAME = 'pin-deli';
+const DB_NAME = 'pins';
 const STORE_NAME = 'store-keys';
 
 let current: StoreKey | null = null;

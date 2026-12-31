@@ -5,7 +5,7 @@
 
 export type Theme = 'light' | 'dark' | 'system';
 
-const THEME_STORAGE_KEY = 'pin-deli-theme';
+const THEME_STORAGE_KEY = 'pins-theme';
 
 /**
  * Get the effective theme (resolved from 'system' if needed)
