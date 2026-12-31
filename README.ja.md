@@ -244,7 +244,7 @@ SELECT * FROM orders;
 
 ## ライセンス
 
-MIT License - 詳細は [LICENSE](LICENSE) を参照。
+AGPL-3.0 - 詳細は [LICENSE](LICENSE) を参照。
 
 ### 使用サービス
 
