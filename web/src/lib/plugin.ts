@@ -55,8 +55,11 @@ export interface MapProvider {
   create(element: HTMLElement, options: { center: Coordinate; zoom: number }): Promise<MapView>;
   /** Address of a position, or null if there is none */
   reverseGeocode(position: Coordinate): Promise<string | null>;
-  /** Page that shows the way to an address */
-  navigationUrl(address: string): string;
+  /**
+   * Page that shows the way to a place: to its position, which is where the pin is. An address
+   * from reverse geocoding can be rough, and lead elsewhere. Without a position, to the address
+   */
+  navigationUrl(address: string, position: Coordinate | null): string;
   /** What to check when the map does not load */
   errorHint?: string;
 }

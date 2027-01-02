@@ -104,7 +104,7 @@ Use the prebuilt images with your own HTTPS reverse proxy and PostgreSQL. See [P
 
 1. Open the app in your browser and log in
 2. Go to the "Map/Register" page (地図・登録)
-3. Click the map to set the position of the destination. The address is filled in, and you can correct it by hand. The "📍 Current Location" button moves the map to where you are
+3. Click the map to set the position of the destination. The address is filled in, and you can correct it by hand. The "📍 Current Location" button moves the map to where you are. When the current location is unavailable, the map shows the registered orders and tells you so
 4. Enter the customer name, amount, estimated delivery time, notes and so on
 5. Click the "Register" button
 
@@ -116,7 +116,7 @@ Use the prebuilt images with your own HTTPS reverse proxy and PostgreSQL. See [P
    - 🚚 Start Delivery: Change status to "Delivering"
    - ✅ Delivered: Change status to "Delivered"
    - 🍽️ Completed: Change status to "Completed"
-   - 🗺️ Navigate: Open Google Maps navigation
+   - 🗺️ Navigate: Open Google Maps navigation to the pin (an address corrected by hand does not change the destination)
 
 ### Recording Visits
 

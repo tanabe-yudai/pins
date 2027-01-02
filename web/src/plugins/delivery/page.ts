@@ -102,7 +102,7 @@ function displayOrders(): void {
 
         <div class="delivery-actions">
           ${nextAction ? `<button class="btn-primary" data-action="${nextAction.status}">${icon(nextAction.icon)}${nextAction.label}</button>` : ''}
-          <button class="btn-secondary" data-action="navigate" data-address="${order.address}">${icon('navigation')}ナビ起動</button>
+          <button class="btn-secondary" data-action="navigate">${icon('navigation')}ナビ起動</button>
         </div>
       </div>
     `;
@@ -135,10 +135,8 @@ function displayOrders(): void {
         const action = button.getAttribute('data-action');
 
         if (action === 'navigate') {
-          const address = button.getAttribute('data-address');
-          if (address) {
-            openNavigation(address);
-          }
+          const order = orders.find(({ id }) => String(id) === orderId);
+          if (order) openNavigation(order);
         } else if (action) {
           updateStatus(orderId, action as OrderStatus);
         }
