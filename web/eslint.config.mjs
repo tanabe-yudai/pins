@@ -50,7 +50,41 @@ export default [
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
+      // HTML goes through html`` and setSanitizedContent() (see lib/html.ts)
+      '@typescript-eslint/restrict-template-expressions': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "AssignmentExpression > MemberExpression.left:matches([property.name=/^(innerHTML|outerHTML)$/], [property.value=/^(innerHTML|outerHTML)$/])",
+          message: 'Use setSanitizedContent() with an html`` template.',
+        },
+        {
+          selector: "CallExpression[callee.property.name=/^(insertAdjacentHTML|createContextualFragment|write|writeln)$/]",
+          message: 'Use setSanitizedContent() with an html`` template.',
+        },
+        {
+          selector: "TSAsExpression > TSTypeReference.typeAnnotation[typeName.name='SafeHtml']",
+          message: 'Make SafeHtml with an html`` template.',
+        },
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/html'],
+              importNames: ['legacyPluginHtml'],
+              message: 'Only lib/useCase.ts takes HTML strings from plugins.',
+            },
+          ],
+        },
+      ],
     },
+  },
+  {
+    files: ['src/lib/useCase.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   prettierConfig,
 ];

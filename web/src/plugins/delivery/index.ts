@@ -2,8 +2,9 @@
  * Deliveries: the use case that stores have by default. Its styles are in style.css.
  */
 import { APP_LABELS } from '../../lib/config';
+import { html } from '../../lib/html';
 import { icon } from '../../lib/icons';
-import type { UseCase, WebPlugin } from '../../lib/plugin';
+import type { SafeUseCase, WebPlugin } from '../../lib/plugin';
 import { formatCurrency, formatDate, getElementById } from '../../lib/utils';
 import type { Pin } from '../../types';
 import { compareOrders } from './sort';
@@ -35,7 +36,7 @@ export type OrderStatus = keyof typeof STATUSES;
 /** 配達予定時刻, which is blank unless a time was agreed with the customer */
 const etaText = (eta: string | null): string => (eta ? formatDate(eta) : '時間指定なし');
 
-const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
+const useCase: SafeUseCase<DeliveryContents, DeliveryHistory> = {
   id: USE_CASE_ID,
   name: '配達',
   statuses: STATUSES,
@@ -48,7 +49,7 @@ const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
   links: [{ href: 'delivery.html', label: '配達更新', icon: 'truck' }],
 
   form: {
-    html: `
+    html: html`
       <div class="form-group">
         <label for="amount">金額 (円)</label>
         <input type="number" id="amount" min="0" placeholder="1500">
@@ -72,17 +73,17 @@ const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
 
   compare: compareOrders,
 
-  summaryHtml: ({ amount, eta }) => `
+  summaryHtml: ({ amount, eta }) => html`
     <span>${icon('banknote')}${formatCurrency(amount)}</span>
     <span>${icon('clock')}${etaText(eta)}</span>`,
 
   popupHtml({ amount }) {
     const text = formatCurrency(amount);
-    if (text === '-') return '';
-    return `<div class="order-meta"><span>${icon('banknote')}${text}</span></div>`;
+    if (text === '-') return html``;
+    return html`<div class="order-meta"><span>${icon('banknote')}${text}</span></div>`;
   },
 
-  detailHtml: ({ amount, eta }) => `
+  detailHtml: ({ amount, eta }) => html`
     <div class="detail-row">
       <div class="detail-label">金額</div>
       <div class="detail-value">${formatCurrency(amount)}</div>
@@ -94,14 +95,14 @@ const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
 
   historyHtml({ note, received_amount: received }, { amount }) {
     const change = received && amount ? received - amount : null;
-    return `
-      ${note ? `<p class="history-note">${note}</p>` : ''}
+    return html`
+      ${note ? html`<p class="history-note">${note}</p>` : ''}
       ${
         received
-          ? `
+          ? html`
       <div class="order-meta">
         <span>${icon('banknote')}受取金額 ${formatCurrency(received)}</span>
-        ${change !== null ? `<span class="${change >= 0 ? 'change-ok' : 'change-short'}">お釣り ${formatCurrency(change)}</span>` : ''}
+        ${change !== null ? html`<span class="${change >= 0 ? 'change-ok' : 'change-short'}">お釣り ${formatCurrency(change)}</span>` : ''}
       </div>`
           : ''
       }`;

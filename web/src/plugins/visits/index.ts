@@ -4,8 +4,9 @@
  * Each visit is an entry in the history of its pin with the status "visited". The number of
  * visits and the last date are derived from these entries.
  */
+import { html } from '../../lib/html';
 import { icon } from '../../lib/icons';
-import type { UseCase, WebPlugin } from '../../lib/plugin';
+import type { SafeUseCase, WebPlugin } from '../../lib/plugin';
 import { getElementById } from '../../lib/utils';
 import type { HistoryEntry, ListedPin } from '../../types';
 
@@ -42,7 +43,7 @@ function today(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-const useCase: UseCase<object, VisitContents> = {
+const useCase: SafeUseCase<object, VisitContents> = {
   id: 'visits',
   name: '訪問記録',
   statuses: {
@@ -55,7 +56,7 @@ const useCase: UseCase<object, VisitContents> = {
 
   entryForm: {
     title: '訪問を記録',
-    html: `
+    html: html`
       <div class="form-group">
         <label for="visitedOn">訪問日</label>
         <input type="date" id="visitedOn" required>
@@ -91,17 +92,17 @@ const useCase: UseCase<object, VisitContents> = {
   /** Longest without a visit first */
   compare: (a, b) => lastVisit(a).localeCompare(lastVisit(b)),
 
-  summaryHtml: pin => `
+  summaryHtml: pin => html`
     <span>${icon('footprints')}訪問 ${countVisits(pin)}回</span>
     <span>${icon('calendar')}最終 ${formatDay(lastVisit(pin))}</span>`,
 
-  popupHtml: pin => `
+  popupHtml: pin => html`
     <div class="order-meta">
       <span>${icon('footprints')}訪問 ${countVisits(pin)}回</span>
       <span>${icon('calendar')}最終 ${formatDay(lastVisit(pin))}</span>
     </div>`,
 
-  detailHtml: pin => `
+  detailHtml: pin => html`
     <div class="detail-row">
       <div class="detail-label">訪問回数</div>
       <div class="detail-value">${countVisits(pin)}回</div>
@@ -115,10 +116,10 @@ const useCase: UseCase<object, VisitContents> = {
   arrangeHistory: history =>
     history.filter(isVisit).sort((a, b) => b.visited_on.localeCompare(a.visited_on)),
 
-  historyHtml: ({ visited_on, staff, note }) => `
+  historyHtml: ({ visited_on, staff, note }) => html`
     <div class="history-title">${formatDay(visited_on)}</div>
-    ${staff ? `<div class="history-by">担当 ${staff}</div>` : ''}
-    ${note ? `<p class="history-note">${note}</p>` : ''}`,
+    ${staff ? html`<div class="history-by">担当 ${staff}</div>` : ''}
+    ${note ? html`<p class="history-note">${note}</p>` : ''}`,
 };
 
 export const visits: WebPlugin = { useCases: [useCase] };

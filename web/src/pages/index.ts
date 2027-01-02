@@ -17,6 +17,7 @@ import { getElementById } from '../lib/utils';
 import { loadListedPins } from '../lib/pins';
 import { icon } from '../lib/icons';
 import { initPage } from '../lib/page';
+import { html } from '../lib/html';
 import { setSanitizedContent } from '../lib/sanitize';
 import { getUseCase } from '../lib/useCase';
 import { DEFAULT_MAP_ZOOM } from '../lib/config';
@@ -207,7 +208,7 @@ async function init(): Promise<void> {
   const { words, form } = getUseCase();
   getElementById('heading').textContent = `${words.place}登録`;
   getElementById('personLabel').textContent = words.person;
-  setSanitizedContent(getElementById('useCaseFields'), form?.html ?? '');
+  setSanitizedContent(getElementById('useCaseFields'), form?.html ?? html``);
   form?.reset();
 
   // Before the map, so that a click on the button works even if the map does not load
@@ -223,7 +224,7 @@ async function init(): Promise<void> {
 
     // Add current location button
     const locationButton = document.createElement('button');
-    locationButton.innerHTML = `${icon('locate')}現在地`;
+    setSanitizedContent(locationButton, html`${icon('locate')}現在地`);
     locationButton.className = 'btn-current-location';
     locationButton.addEventListener('click', handleGetCurrentLocation);
 
