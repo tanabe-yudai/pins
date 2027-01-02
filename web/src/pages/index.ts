@@ -20,7 +20,8 @@ import { initPage } from '../lib/page';
 import { setSanitizedContent } from '../lib/sanitize';
 import { getUseCase } from '../lib/useCase';
 import { DEFAULT_MAP_ZOOM } from '../lib/config';
-import type { Coordinate, PlaceContents } from '../types';
+import { fallbackView, geolocationErrorMessage } from '../lib/position';
+import type { Coordinate, ListedPin, PlaceContents } from '../types';
 
 // State
 let map: MapView;
@@ -35,8 +36,9 @@ let mapTouched = false;
 
 /**
  * Load existing pins on map
+ * @returns The pins, or none if they could not be loaded
  */
-async function loadPins(): Promise<void> {
+async function loadPins(): Promise<ListedPin[]> {
   try {
     const pins = await loadListedPins();
 
@@ -50,9 +52,11 @@ async function loadPins(): Promise<void> {
       marker.addPopup(createPinPopup(pin), 'on-click');
       markers.push(marker);
     });
+    return pins;
   } catch (error) {
     console.error('Error loading pins:', error);
     toast.error(`${getUseCase().words.item}の読み込みに失敗しました`);
+    return [];
   }
 }
 
@@ -123,23 +127,7 @@ async function handleGetCurrentLocation(): Promise<void> {
     toast.success('現在地を取得しました');
   } catch (error) {
     console.error('Error getting current location:', error);
-    if (error instanceof GeolocationPositionError) {
-      switch (error.code) {
-        case error.PERMISSION_DENIED:
-          toast.error('位置情報の使用が許可されていません');
-          break;
-        case error.POSITION_UNAVAILABLE:
-          toast.error('位置情報が利用できません');
-          break;
-        case error.TIMEOUT:
-          toast.error('位置情報の取得がタイムアウトしました');
-          break;
-        default:
-          toast.error('位置情報の取得に失敗しました');
-      }
-    } else {
-      toast.error('位置情報の取得に失敗しました');
-    }
+    toast.error(geolocationErrorMessage(error));
   }
 }
 
@@ -196,13 +184,16 @@ async function handleFormSubmit(e: Event): Promise<void> {
 /**
  * Move the map to where the user is, unless the user has already used the map
  */
-async function moveToInitialPosition(): Promise<void> {
+async function moveToInitialPosition(pins: Promise<ListedPin[]>): Promise<void> {
   try {
     const position = await getCurrentPosition();
     if (!mapTouched) map.moveTo(position, DEFAULT_MAP_ZOOM);
-  } catch {
-    // Keep the default center if geolocation is denied, unanswered or fails
-    console.warn('Using default map center (geolocation unavailable)');
+  } catch (error) {
+    console.warn('Geolocation unavailable:', error);
+    const { positions, notice } = fallbackView(error, await pins, getUseCase().words.item);
+    if (!mapTouched && positions.length) map.showAll(positions);
+    // Stays until closed: a pin put on the wrong map leads the navigation there
+    toast.warning(notice, 0);
   }
 }
 
@@ -239,8 +230,7 @@ async function init(): Promise<void> {
     // Add button to map
     map.addButton(locationButton);
 
-    loadPins();
-    void moveToInitialPosition();
+    void moveToInitialPosition(loadPins());
   } catch (error) {
     console.error('Error initializing map:', error);
     toast.error(`地図の初期化に失敗しました。${getMapProvider().errorHint ?? ''}`);

@@ -101,6 +101,14 @@ export interface Coordinate {
   lng: number;
 }
 
+/** Where to show the map when the current position is unknown */
+export interface FallbackView {
+  /** Pins to show. If empty, the map stays where it is */
+  positions: Coordinate[];
+  /** What to tell the user */
+  notice: string;
+}
+
 /** Map initialization options */
 export interface MapInitOptions {
   center?: Coordinate;
