@@ -109,6 +109,8 @@ export const googleMaps: WebPlugin = {
           streetViewControl: true,
           fullscreenControl: true,
           zoomControl: true,
+          // One finger pans the map (the default 'auto' asks for two on scrollable pages)
+          gestureHandling: 'greedy',
         })
       );
     },
