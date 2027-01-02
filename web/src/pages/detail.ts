@@ -198,8 +198,7 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
  */
 function openNavigationForPin(): void {
   if (currentPin) {
-    // Use address for navigation (works for both address-only and coordinate pins)
-    openNavigation(currentPin.address);
+    openNavigation(currentPin);
   } else {
     toast.warning('注文情報の読み込み中です。しばらくお待ちください。');
   }

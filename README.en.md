@@ -116,7 +116,7 @@ Use the prebuilt images with your own HTTPS reverse proxy and PostgreSQL. See [P
    - 🚚 Start Delivery: Change status to "Delivering"
    - ✅ Delivered: Change status to "Delivered"
    - 🍽️ Completed: Change status to "Completed"
-   - 🗺️ Navigate: Open Google Maps navigation
+   - 🗺️ Navigate: Open Google Maps navigation to the pin (an address corrected by hand does not change the destination)
 
 ### Recording Visits
 

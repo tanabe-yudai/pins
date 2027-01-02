@@ -113,8 +113,11 @@ export const googleMaps: WebPlugin = {
       );
     },
     reverseGeocode,
-    navigationUrl: address =>
-      `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`,
+    // https://developers.google.com/maps/documentation/urls/get-started#directions-action
+    navigationUrl: (address, position) =>
+      `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+        position ? `${position.lat},${position.lng}` : address
+      )}`,
     errorHint: 'Google Maps APIキーを確認してください。',
   },
 };

@@ -3,6 +3,7 @@
  */
 import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from './config';
 import { plugins, type MapMarker, type MapProvider, type MapView } from './plugin';
+import { pinPosition } from './position';
 import { setSanitizedContent } from './sanitize';
 import { getUseCase, statusBadge } from './useCase';
 import type {
@@ -12,6 +13,7 @@ import type {
   Pin,
   PinMarkerOptions,
   PinPopupOptions,
+  PlaceContents,
 } from '../types';
 
 /** The map of the first plugin that has one */
@@ -92,10 +94,10 @@ export async function reverseGeocode(position: Coordinate): Promise<string> {
 }
 
 /**
- * Open navigation to an address in a new tab
+ * Open navigation to a pin in a new tab
  */
-export function openNavigation(address: string): void {
-  window.open(getMapProvider().navigationUrl(address), '_blank');
+export function openNavigation(pin: PlaceContents): void {
+  window.open(getMapProvider().navigationUrl(pin.address, pinPosition(pin)), '_blank');
 }
 
 /**
