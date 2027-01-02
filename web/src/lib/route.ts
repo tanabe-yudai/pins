@@ -7,11 +7,13 @@ import type {
   Coordinate,
   LaterTrip,
   Problem,
+  ProposedRoute,
   RouteOptions,
   RoutePlan,
   Score,
-  ProposedRoute,
   Stop,
+  StopKind,
+  StoredRoute,
   Timeline,
   TravelTimes,
   TripsPlan,
@@ -871,4 +873,120 @@ export function keepStops(route: ProposedRoute, ids: ReadonlySet<string>): Propo
   );
   if (kept === before) return route;
   return retime({ ...route, trips: { ...route.trips, later } }, order);
+}
+
+// A plan kept on this device (lib/routeSettings.ts), to show the same after the page is loaded again
+
+/** Plans older than this are not restored: the day has moved on */
+export const KEEP_ROUTE_MINUTES = 12 * 60;
+
+/** The plan without the places of the pins, which are restored from the pins loaded */
+export function storeRoute(route: ProposedRoute): StoredRoute {
+  const { exclude, ...options } = route.options;
+  return {
+    version: 1,
+    createdAt: route.createdAt,
+    options: exclude ? { ...options, exclude: [...exclude] } : options,
+    stops: [...route.stops.values()].map(({ position: _position, ...stop }) => stop),
+    trips: route.trips,
+    order: route.order,
+    timeline: route.timeline,
+    manual: route.manual,
+  };
+}
+
+const isNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+const isIds = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(id => typeof id === 'string');
+const isTime = (value: unknown): boolean => value === null || isNumber(value);
+const isPlace = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (isNumber((value as Coordinate).lat) && isNumber((value as Coordinate).lng));
+const isPlan = (plan: RoutePlan | undefined): plan is RoutePlan =>
+  !!plan &&
+  [plan.travel, plan.wait, plan.late, plan.finish, plan.cost, plan.startTime].every(isNumber) &&
+  Array.isArray(plan.visits) &&
+  plan.visits.every(
+    visit =>
+      typeof visit?.id === 'string' &&
+      [visit.arrival, visit.start, visit.wait, visit.late].every(isNumber)
+  );
+
+/** Whether it has the shape that storeRoute gives; a kept plan may be from another version */
+function isStoredRoute(value: unknown): value is StoredRoute {
+  const stored = value as Partial<StoredRoute> | null;
+  if (!stored || stored.version !== 1 || !isNumber(stored.createdAt)) return false;
+  const { options, stops, trips, order, timeline } = stored;
+  // The page keeps only these options; others (speeds, limits) would be planned again with
+  if (!options || Object.keys(options).some(key => !['start', 'end', 'exclude'].includes(key))) {
+    return false;
+  }
+  if (!isPlace(options.start) || !isPlace(options.end)) return false;
+  if (options.exclude !== undefined && !isIds(options.exclude)) return false;
+  if (!Array.isArray(stops) || !isIds(order) || typeof stored.manual !== 'boolean') return false;
+  const kinds: StopKind[] = ['delivery', 'pickup', 'visit'];
+  const known = new Set(
+    stops
+      .filter(
+        stop =>
+          typeof stop?.id === 'string' &&
+          kinds.includes(stop.kind) &&
+          [stop.due, stop.registeredAt, stop.readyIn].every(isTime) &&
+          isNumber(stop.serviceMinutes) &&
+          stop.serviceMinutes >= 0
+      )
+      .map(s => s.id)
+  );
+  if (known.size !== stops.length || !isPlan(timeline) || !trips || !isPlan(trips.current)) {
+    return false;
+  }
+  if (![trips.excluded, trips.skipped, trips.deferred].every(isIds)) return false;
+  const later = trips.later;
+  if (
+    !Array.isArray(later) ||
+    !later.every(
+      trip =>
+        (trip?.departBy === null || isNumber(trip?.departBy)) &&
+        typeof trip.onTime === 'boolean' &&
+        isPlan(trip.plan)
+    )
+  ) {
+    return false;
+  }
+  // Every stop planned is kept, and the arrivals are those of the order
+  const planned = [...order, ...later.flatMap(trip => trip.plan.visits.map(visit => visit.id))];
+  return (
+    planned.every(id => known.has(id)) &&
+    timeline.visits.length === order.length &&
+    timeline.visits.every((visit, i) => visit.id === order[i])
+  );
+}
+
+/**
+ * The plan kept, with the places of the pins loaded (positions, by ID), and the times it had.
+ * null when it is not one, or older than KEEP_ROUTE_MINUTES. Pins that are gone have no place:
+ * keepStops takes them out, as on a refresh.
+ */
+export function restoreRoute(
+  stored: unknown,
+  positions: ReadonlyMap<string, Coordinate>,
+  now: number
+): ProposedRoute | null {
+  if (!isStoredRoute(stored)) return null;
+  const age = now - stored.createdAt;
+  if (!(age >= 0 && age <= KEEP_ROUTE_MINUTES * 60_000)) return null;
+  const { exclude = [], ...options } = stored.options;
+  return {
+    createdAt: stored.createdAt,
+    options: { ...options, exclude: new Set(exclude) },
+    stops: new Map(
+      stored.stops.map(stop => [stop.id, { ...stop, position: positions.get(stop.id) ?? null }])
+    ),
+    trips: stored.trips,
+    order: stored.order,
+    timeline: stored.timeline,
+    manual: stored.manual,
+  };
 }

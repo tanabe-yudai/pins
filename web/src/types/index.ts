@@ -303,6 +303,29 @@ export interface ProposedRoute {
   manual: boolean;
 }
 
+/**
+ * A plan as kept on this device, so that it survives the page being loaded again (back from the
+ * map app). Only IDs, minutes and options: the places of the pins come from the pins loaded
+ */
+export interface StoredRoute {
+  version: 1;
+  createdAt: number;
+  /** As in ProposedRoute, with the unchecked IDs as a list */
+  options: Omit<Partial<RouteOptions>, 'exclude'> & { exclude?: string[] };
+  stops: Omit<Stop, 'position'>[];
+  trips: TripsPlan;
+  order: string[];
+  timeline: RoutePlan;
+  manual: boolean;
+}
+
+/** A plan read from this device (lib/routeSettings.ts) */
+export interface KeptRoutePlan {
+  value: unknown;
+  /** Remove it from the device when it is no good, unless another tab saved one since */
+  discard: () => void;
+}
+
 /** What a route page keeps on this device for the use case of the store */
 export interface RouteSettings {
   /** Where trips end and later trips start, such as the store. null until the user sets it */

@@ -17,10 +17,29 @@ import { setSanitizedContent } from '../../lib/sanitize';
 import { icon, type IconName } from '../../lib/icons';
 import { initPage } from '../../lib/page';
 import { geolocationErrorMessage } from '../../lib/position';
-import { DEFAULT_OPTIONS, keepStops, moveStop, proposeRoute } from '../../lib/route';
-import { loadRouteSettings, saveRouteSettings, watchRouteSettings } from '../../lib/routeSettings';
+import {
+  DEFAULT_OPTIONS,
+  keepStops,
+  moveStop,
+  proposeRoute,
+  restoreRoute,
+  storeRoute,
+} from '../../lib/route';
+import {
+  loadRoutePlan,
+  loadRouteSettings,
+  saveRoutePlan,
+  saveRouteSettings,
+  watchRouteSettings,
+} from '../../lib/routeSettings';
 import { getUseCase, statusBadge } from '../../lib/useCase';
-import type { Coordinate, ProposedRoute, RouteSettings, VisitPlan } from '../../types';
+import type {
+  Coordinate,
+  KeptRoutePlan,
+  ProposedRoute,
+  RouteSettings,
+  VisitPlan,
+} from '../../types';
 import { STATUSES, USE_CASE_ID, type DeliveryHistory, type OrderStatus } from '.';
 import { compareOrders } from './sort';
 import { orderStops, PICKUP_AFTER_MINUTES, type RoutedOrder } from './stops';
@@ -52,6 +71,8 @@ let generation = 0;
 let startNotice = '';
 /** What waits for the current position */
 let locating: 'route' | 'home' | null = null;
+/** The plan kept on this device, restored once the orders are loaded */
+let kept: KeptRoutePlan | null = null;
 
 const isActive = (order: RoutedOrder): boolean => order.status !== 'completed';
 const isExcluded = (id: string): boolean => settings.excluded.includes(id);
@@ -79,13 +100,68 @@ async function loadOrders(): Promise<void> {
     return;
   }
   orders = loaded;
+  if (kept) {
+    restorePlan(kept);
+    kept = null;
+  }
+  const before = route;
   if (route) route = keepStops(route, new Set(orders.map(order => String(order.id))));
+  if (route !== before) savePlan();
   // Unchecked orders are forgotten once they are done
   const done = new Set(orders.filter(order => !isActive(order)).map(order => String(order.id)));
   if (settings.excluded.some(id => done.has(id))) {
     updateSettings({ excluded: settings.excluded.filter(id => !done.has(id)) });
   }
   render();
+}
+
+/** What the page keeps with the plan */
+interface KeptPlan {
+  route: unknown;
+  notice: string;
+  plannedPickups: boolean;
+  includePickups: boolean;
+}
+
+/** Keep the plan on this device, with the notice and the settings it was made with */
+function savePlan(): void {
+  if (!route) return;
+  const plan: KeptPlan = {
+    route: storeRoute(route),
+    notice: startNotice,
+    plannedPickups,
+    includePickups,
+  };
+  saveRoutePlan(plan).catch(error => {
+    console.error('Error saving the plan:', error);
+    toast.error('この端末への保存に失敗しました');
+  });
+}
+
+/** The plan kept before the page was loaded again, if it is still good; if not, it is removed */
+function restorePlan({ value, discard }: KeptRoutePlan): void {
+  const plan = (value ?? {}) as Partial<KeptPlan>;
+  const positions = new Map(
+    orders.map(order => [String(order.id), { lat: order.lat, lng: order.lng }])
+  );
+  let back: ProposedRoute | null = null;
+  let restored: ProposedRoute | null = null;
+  try {
+    back = restoreRoute(plan.route, positions, Date.now());
+    // Pins gone since are taken out as on a refresh; a plan that cannot be timed again is no good
+    if (back) restored = keepStops(back, new Set(positions.keys()));
+  } catch (error) {
+    console.warn('The plan kept could not be restored:', error);
+  }
+  if (!restored) {
+    discard();
+    return;
+  }
+  route = restored;
+  startNotice = typeof plan.notice === 'string' ? plan.notice : '';
+  plannedPickups = plan.plannedPickups !== false;
+  includePickups = plan.includePickups !== false;
+  if (restored !== back) savePlan();
 }
 
 function updateSettings(changes: Partial<RouteSettings>): void {
@@ -120,6 +196,7 @@ async function propose(): Promise<void> {
   const options = { start, end: settings.home, exclude: new Set(settings.excluded) };
   route = proposeRoute(orderStops(orders, now, includePickups), options, now);
   plannedPickups = includePickups;
+  savePlan();
   render();
 }
 
@@ -600,6 +677,7 @@ function listen(container: HTMLElement): void {
       setHome();
     } else if (button.dataset.move && route) {
       route = moveStop(route, button.dataset.move, button.dataset.step === '-1' ? -1 : 1);
+      savePlan();
       render();
     } else if (button.dataset.action) {
       const orderId = button.closest('[data-order-id]')?.getAttribute('data-order-id');
@@ -614,6 +692,7 @@ function listen(container: HTMLElement): void {
     const input = event.target as HTMLInputElement;
     if (input.id === 'includePickups') {
       includePickups = input.checked;
+      savePlan();
       render();
     } else if (input.dataset.check) {
       const id = input.dataset.check;
@@ -639,7 +718,7 @@ async function init(): Promise<void> {
     return;
   }
 
-  settings = await loadRouteSettings();
+  [settings, kept] = await Promise.all([loadRouteSettings(), loadRoutePlan()]);
   watchRouteSettings(changed => {
     settings = changed;
     render();
