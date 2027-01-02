@@ -492,6 +492,8 @@ small {
 
 .delivery-list {
     display: grid;
+    /* Not wider than the screen, whatever the cards contain */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
 }
 
@@ -616,6 +618,208 @@ small {
         margin: 0;
         padding: 0;
     }
+}
+
+/* ---------- Order in which to visit (lib/route.ts): shared by the use cases ---------- */
+
+.route-planner {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+/* A row that is easy to tap */
+label.route-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    margin: 0;
+    font-size: var(--font-size-base);
+    cursor: pointer;
+}
+
+.route-muted {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.route-home,
+.route-line,
+.route-carrying {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+.route-notice {
+    padding: 0.625rem 0.875rem;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-warning) 12%, var(--color-bg-primary));
+    color: color-mix(in srgb, var(--color-warning) 60%, var(--color-text-primary));
+    font-size: var(--font-size-sm);
+}
+
+.route-notice button {
+    margin: 0.5rem 0 0;
+}
+
+.route-notice .btn-remove {
+    margin: 0 0 0 0.5rem;
+}
+
+.route-summary {
+    font-variant-numeric: tabular-nums;
+}
+
+.route-line > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.route-section-title {
+    margin: 1.5rem 0 0.625rem;
+    font-size: var(--font-size-lg);
+}
+
+.route-section-title .route-muted {
+    font-weight: normal;
+}
+
+.route-top {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-bottom: 0.5rem;
+}
+
+.delivery-card .route-top .order-header {
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    row-gap: 0.25rem;
+    min-width: 0;
+    margin: 0;
+}
+
+.route-seq {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+.route-seq-later {
+    border: 2px dashed var(--color-text-secondary);
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+}
+
+.route-move {
+    display: flex;
+    flex: none;
+    gap: 0.25rem;
+}
+
+.route-move .btn-icon {
+    border: 1px solid var(--color-border-secondary);
+}
+
+.route-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: var(--radius-full);
+    background: var(--color-bg-tertiary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+    /* Wraps inside rather than run under the buttons when it cannot fit on a line */
+    max-width: 100%;
+}
+
+.route-chip-fixed {
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
+}
+
+.route-timing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    margin-top: 0.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.route-arrive {
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-bold);
+}
+
+.route-late {
+    color: var(--color-error);
+    font-weight: var(--font-weight-bold);
+}
+
+.route-ok {
+    color: var(--color-success);
+    font-weight: var(--font-weight-bold);
+}
+
+.route-wait {
+    color: var(--color-warning);
+    font-weight: var(--font-weight-bold);
+}
+
+.route-next {
+    border: 2px solid var(--color-accent);
+    box-shadow: var(--shadow-md);
+}
+
+.route-next-label {
+    display: inline-flex;
+    margin-bottom: 0.375rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    color: #ffffff;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+}
+
+.route-off {
+    opacity: 0.6;
+}
+
+.route-done {
+    opacity: 0.5;
+}
+
+.route-done .order-name {
+    text-decoration: line-through;
+}
+
+.route-trip-head {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    background: var(--color-bg-tertiary);
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+.route-trip-head .icon {
+    margin-right: 0.375rem;
+    vertical-align: -0.2em;
 }
 
 /* ---------- Detail page ---------- */

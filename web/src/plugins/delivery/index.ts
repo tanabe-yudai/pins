@@ -32,20 +32,8 @@ export const STATUSES = {
 
 export type OrderStatus = keyof typeof STATUSES;
 
-/**
- * Set default ETA to 30 minutes from now
- */
-function setDefaultETA(): void {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() + 30);
-  // Use local timezone components (toISOString() returns UTC which causes offset in JST)
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  getElementById<HTMLInputElement>('eta').value = `${year}-${month}-${day}T${hours}:${minutes}`;
-}
+/** 配達予定時刻, which is blank unless a time was agreed with the customer */
+const etaText = (eta: string | null): string => (eta ? formatDate(eta) : '時間指定なし');
 
 const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
   id: USE_CASE_ID,
@@ -67,9 +55,11 @@ const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
       </div>
       <div class="form-group">
         <label for="eta">配達予定時刻</label>
-        <input type="datetime-local" id="eta">
+        <input type="datetime-local" id="eta" aria-describedby="etaHint">
+        <small id="etaHint">お客様と時刻を約束したときだけ入れます。空欄なら時間指定なしとして、都合のいいところに回ります</small>
       </div>`,
-    reset: setDefaultETA,
+    // The page clears the inputs; 配達予定時刻 stays blank
+    reset() {},
     read() {
       const amount = getElementById<HTMLInputElement>('amount').value.trim();
       return {
@@ -84,7 +74,7 @@ const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
 
   summaryHtml: ({ amount, eta }) => `
     <span>${icon('banknote')}${formatCurrency(amount)}</span>
-    <span>${icon('clock')}${formatDate(eta)}</span>`,
+    <span>${icon('clock')}${etaText(eta)}</span>`,
 
   popupHtml({ amount }) {
     const text = formatCurrency(amount);
@@ -99,7 +89,7 @@ const useCase: UseCase<DeliveryContents, DeliveryHistory> = {
     </div>
     <div class="detail-row">
       <div class="detail-label">配達予定時刻</div>
-      <div class="detail-value">${formatDate(eta)}</div>
+      <div class="detail-value">${etaText(eta)}</div>
     </div>`,
 
   historyHtml({ note, received_amount: received }, { amount }) {

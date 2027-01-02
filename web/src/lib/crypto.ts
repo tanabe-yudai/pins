@@ -17,7 +17,7 @@ const VERSION = 'v1';
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 /** What a ciphertext contains. Decrypting it as something else fails */
-type RecordType = 'order' | 'history';
+type RecordType = 'order' | 'history' | 'route';
 
 export interface StoreKey {
   /** Identifies the key; safe to show to the server */

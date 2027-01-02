@@ -15,6 +15,23 @@ export function formatDate(dateString: string | null | undefined): string {
 }
 
 /**
+ * Format the time of day, such as 9:05
+ * @param time - Epoch milliseconds
+ */
+export function formatTime(time: number): string {
+  return new Date(time).toLocaleTimeString('ja-JP', { hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * Format a number of minutes, such as 1 時間 5 分
+ */
+export function formatMinutes(minutes: number): string {
+  const rounded = Math.round(minutes);
+  const hours = Math.floor(rounded / 60);
+  return hours ? `${hours} 時間 ${rounded % 60} 分` : `${rounded} 分`;
+}
+
+/**
  * Format currency to Japanese Yen
  * @param amount - Amount in Yen
  */
