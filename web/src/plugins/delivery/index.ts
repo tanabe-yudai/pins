@@ -6,6 +6,7 @@ import { icon } from '../../lib/icons';
 import type { UseCase, WebPlugin } from '../../lib/plugin';
 import { formatCurrency, formatDate, getElementById } from '../../lib/utils';
 import type { Pin } from '../../types';
+import { compareOrders } from './sort';
 
 export type DeliveryContents = {
   amount: number | null;
@@ -30,22 +31,6 @@ export const STATUSES = {
 };
 
 export type OrderStatus = keyof typeof STATUSES;
-
-/** Also the priority in lists */
-const STATUS_ORDER = Object.keys(STATUSES);
-
-/**
- * Sort by status, then by ETA (earlier first, orders without ETA last)
- */
-export function compareOrders(a: Order, b: Order): number {
-  const statusDiff = STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);
-  if (statusDiff !== 0) return statusDiff;
-
-  if (!a.eta && !b.eta) return 0;
-  if (!a.eta) return 1;
-  if (!b.eta) return -1;
-  return new Date(a.eta).getTime() - new Date(b.eta).getTime();
-}
 
 /**
  * Set default ETA to 30 minutes from now

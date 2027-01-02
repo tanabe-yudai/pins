@@ -12,7 +12,6 @@ import { icon, type IconName } from '../../lib/icons';
 import { initPage } from '../../lib/page';
 import { getUseCase, statusBadge } from '../../lib/useCase';
 import {
-  compareOrders,
   STATUSES,
   USE_CASE_ID,
   type DeliveryContents,
@@ -20,6 +19,7 @@ import {
   type Order,
   type OrderStatus,
 } from '.';
+import { compareOrders } from './sort';
 
 /** Button that moves an order to its next status */
 const NEXT_ACTIONS: Partial<
