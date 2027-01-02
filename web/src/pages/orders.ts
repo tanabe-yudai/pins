@@ -7,6 +7,7 @@ import { toast } from '../lib/toast';
 import { getElementById, showEmptyState } from '../lib/utils';
 import { confirmAndDeletePin, loadListedPins } from '../lib/pins';
 import { AUTO_REFRESH_INTERVAL } from '../lib/config';
+import { html } from '../lib/html';
 import { setSanitizedContent } from '../lib/sanitize';
 import { icon } from '../lib/icons';
 import { initPage } from '../lib/page';
@@ -55,25 +56,23 @@ function displayPins(): void {
     return;
   }
 
-  const html = filteredPins
-    .map(
-      pin => `
+  const cards = filteredPins.map(
+    pin => html`
       <div class="order-card" data-order-id="${pin.id}">
         <div class="order-header">
           <span class="order-id">#${pin.id}</span>
           ${statusBadge(pin.status)}
           <button class="btn-icon btn-delete" data-delete="${pin.id}" title="削除" aria-label="削除">${icon('trash')}</button>
         </div>
-        ${pin.customer_name ? `<div class="order-name">${pin.customer_name}</div>` : ''}
+        ${pin.customer_name ? html`<div class="order-name">${pin.customer_name}</div>` : ''}
         <div class="order-address">${pin.address}</div>
         <div class="order-meta">${useCase.summaryHtml(pin)}</div>
-        ${pin.note ? `<div class="order-note">${icon('note')}<span>${pin.note}</span></div>` : ''}
+        ${pin.note ? html`<div class="order-note">${icon('note')}<span>${pin.note}</span></div>` : ''}
       </div>
     `
-    )
-    .join('');
+  );
 
-  setSanitizedContent(ordersList, html);
+  setSanitizedContent(ordersList, html`${cards}`);
 
   // Add event listeners to order cards
   document.querySelectorAll('.order-card').forEach(card => {

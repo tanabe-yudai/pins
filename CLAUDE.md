@@ -116,6 +116,8 @@ pins/
 - **環境変数**: `process.env`を直接読まず`config/env.ts`経由で参照する
 - **住所→座標**: `api/src/plugins/nominatim.ts`が`POST /api/geocode`を提供する。別のサービスにするには、同じルートを持つプラグインを`PLUGIN_PATH`で読み込む
 - **フロントエンド**: 各ページに対応する`.ts`ファイル（例: `orders.html` + `pages/orders.ts`）。認証が必要なページは`initPage()`を呼ぶ
+- **画面のHTML**: `html`テンプレート（`lib/html.ts`、プラグインは`core.html`）で組み立て、`setSanitizedContent()`で出す。埋め込んだ値は文字として出る。`innerHTML`は使わない
+- **暗号化された記録だけを扱う**: プラグインが`encryptedOnly`を宣言すると、画面は暗号化されていない注文と履歴の中身を表示も暗号化もしない
 - **HTMLの共通部分**: `<!-- include: navbar.html -->`をビルド時に`src/partials/`の内容へ置換（`vite.config.ts`）
 - **ステータス更新**: `withTransaction`でステータス履歴も同時記録（`PATCH /api/orders/:id/status`）
 - **レート制限**: 一般API（100リクエスト/15分。ログイン中は利用者ごと、未ログインは接続元のIPごと）、ジオコーディング（IPごとに1リクエスト/秒、Nominatimの利用規約による）

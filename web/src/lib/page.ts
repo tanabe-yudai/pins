@@ -5,9 +5,11 @@ import * as api from './api';
 import { auth } from './auth';
 import { requireAuth } from './authGuard';
 import { initSiteTitle } from './config';
+import { html } from './html';
 import { icon, renderIcons } from './icons';
 import { requireStoreKey, takeLinkParams } from './keyGate';
 import { loadPlugins, plugins, type UseCase, type WebCore } from './plugin';
+import { setSanitizedContent } from './sanitize';
 import { initTheme, toggleTheme } from './theme';
 import { toast } from './toast';
 import { getUseCase, setUseCase } from './useCase';
@@ -35,8 +37,7 @@ function showUseCase(title: string | ((useCase: UseCase) => string)): void {
   const links = (useCase.links ?? []).map(({ href, label, icon: name = 'mapPin' }) => {
     const link = document.createElement('a');
     link.href = href;
-    link.innerHTML = icon(name);
-    link.append(label);
+    setSanitizedContent(link, html`${icon(name)}${label}`);
     if (window.location.pathname.endsWith(`/${href}`)) link.className = 'active';
     return link;
   });
@@ -64,7 +65,7 @@ export async function initPage(
     window.location.href = '/login.html';
   });
 
-  const core = { user, request: api.request, toast, linkParams: takeLinkParams() };
+  const core = { user, request: api.request, toast, linkParams: takeLinkParams(), html };
   await loadPlugins().catch(showFatalError);
   for (const plugin of plugins) await plugin.init?.(core);
 

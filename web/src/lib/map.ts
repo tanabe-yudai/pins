@@ -2,6 +2,7 @@
  * Maps with pins. The map itself comes from a plugin (see MapProvider).
  */
 import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from './config';
+import { html } from './html';
 import { plugins, type MapMarker, type MapProvider, type MapView } from './plugin';
 import { pinPosition } from './position';
 import { setSanitizedContent } from './sanitize';
@@ -58,17 +59,18 @@ export function createPinMarker(
  */
 export function createPinPopup(pin: ListedPin, options: PinPopupOptions = {}): HTMLElement {
   const useCase = getUseCase();
-  const html = `
+  const content = document.createElement('div');
+  setSanitizedContent(
+    content,
+    html`
     <div class="pin-popup">
       <div class="order-header"><span class="order-id">#${pin.id}</span>${statusBadge(pin.status)}</div>
-      ${pin.customer_name ? `<div class="order-name">${pin.customer_name}</div>` : ''}
+      ${pin.customer_name ? html`<div class="order-name">${pin.customer_name}</div>` : ''}
       <div class="order-address">${pin.address}</div>
       ${useCase.popupHtml(pin)}
-      ${options.onDetailClick ? '<button class="btn-primary popup-detail-btn">詳細を見る</button>' : ''}
-    </div>`;
-
-  const content = document.createElement('div');
-  setSanitizedContent(content, html);
+      ${options.onDetailClick ? html`<button class="btn-primary popup-detail-btn">詳細を見る</button>` : ''}
+    </div>`
+  );
   if (options.onDetailClick) {
     content.querySelector('.popup-detail-btn')?.addEventListener('click', options.onDetailClick);
   }

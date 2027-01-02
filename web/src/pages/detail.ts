@@ -6,6 +6,7 @@ import * as api from '../lib/api';
 import { toast } from '../lib/toast';
 import { confirmAndDeletePin } from '../lib/pins';
 import { getElementById, formatDate, showEmptyState } from '../lib/utils';
+import { html } from '../lib/html';
 import { setSanitizedContent } from '../lib/sanitize';
 import { icon } from '../lib/icons';
 import { initPage } from '../lib/page';
@@ -49,7 +50,7 @@ async function loadPinDetail(): Promise<void> {
  */
 async function displayPinDetail(pin: PinWithHistory): Promise<void> {
   const useCase = getUseCase();
-  const detailHtml = `
+  const detailHtml = html`
     <div class="detail-main">
     <div class="detail-section detail-info">
       <div class="order-header">
@@ -67,7 +68,7 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
 
       ${
         pin.note
-          ? `
+          ? html`
         <div class="detail-row">
           <div class="detail-label">備考</div>
           <div class="detail-value">${pin.note}</div>
@@ -94,7 +95,7 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
 
     ${
       useCase.entryForm
-        ? `
+        ? html`
     <div class="detail-section">
       <h3 id="entryFormTitle"></h3>
       <form id="entryForm">
@@ -151,9 +152,8 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
 
   // Display history
   const history = useCase.arrangeHistory?.(pin.history) ?? pin.history;
-  const historyHtml = history
-    .map(
-      item => `
+  const historyHtml = history.map(
+    item => html`
       <div class="history-item">
         <div class="history-status">
           ${statusBadge(item.status)}
@@ -162,7 +162,7 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
         ${useCase.historyHtml(item, pin)}
         ${
           useCase.entryForm?.fill
-            ? `
+            ? html`
         <div class="history-actions">
           <button type="button" class="btn-secondary" data-action="edit">${icon('pencil')}修正</button>
           <button type="button" class="btn-secondary btn-danger" data-action="delete">${icon('trash')}削除</button>
@@ -172,12 +172,11 @@ async function displayPinDetail(pin: PinWithHistory): Promise<void> {
         }
       </div>
     `
-    )
-    .join('');
+  );
 
   const historyList = getElementById('historyList');
-  if (historyHtml) {
-    setSanitizedContent(historyList, historyHtml);
+  if (historyHtml.length) {
+    setSanitizedContent(historyList, html`${historyHtml}`);
     historyList.querySelectorAll('.history-item').forEach((element, index) => {
       const entry = history[index];
       element.querySelector('[data-action=edit]')?.addEventListener('click', () => {
@@ -277,7 +276,10 @@ async function handleDeletePin(): Promise<void> {
  */
 async function init(): Promise<void> {
   ({ user } = await initPage(useCase => useCase.titles.detail));
-  getElementById('backLink').innerHTML = `${icon('arrowLeft')}${getUseCase().words.item}一覧`;
+  setSanitizedContent(
+    getElementById('backLink'),
+    html`${icon('arrowLeft')}${getUseCase().words.item}一覧`
+  );
 
   loadPinDetail();
 }

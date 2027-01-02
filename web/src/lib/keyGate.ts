@@ -3,7 +3,9 @@
  */
 import * as api from './api';
 import { deriveStoreKey, generateCode, normalizeCode } from './crypto';
-import { pluginLinkParams } from './plugin';
+import { html, type SafeHtml } from './html';
+import { acceptsPlaintext, pluginLinkParams } from './plugin';
+import { setSanitizedContent } from './sanitize';
 import { restoreStoreKey, saveStoreKey } from './storeKey';
 import { toast } from './toast';
 import { createUseCaseOptions, getUseCase, listUseCases } from './useCase';
@@ -14,15 +16,18 @@ import type { StoreState } from '../types';
  * Show a full-screen form until onSubmit succeeds.
  * onSubmit returns an error message to keep the form open.
  */
-function showForm(content: string, onSubmit: () => Promise<string | null>): Promise<void> {
+function showForm(content: SafeHtml, onSubmit: () => Promise<string | null>): Promise<void> {
   const overlay = document.createElement('div');
   overlay.className = 'key-gate';
-  overlay.innerHTML = `
+  setSanitizedContent(
+    overlay,
+    html`
     <form class="key-gate-card">
       ${content}
       <p id="keyError" class="key-gate-error" role="alert"></p>
       <button type="submit" class="btn-primary">続ける</button>
-    </form>`;
+    </form>`
+  );
   document.body.appendChild(overlay);
 
   return new Promise((resolve, reject) => {
@@ -70,7 +75,7 @@ async function setUpStoreKey(canChooseUseCase: boolean): Promise<void> {
   const storeKey = await deriveStoreKey(normalizeCode(code)!);
 
   const form = showForm(
-    `
+    html`
       <div id="useCaseChoice" ${canChooseUseCase ? '' : 'hidden'}>
         <h2>店舗の用途</h2>
         <select id="useCaseSelect" aria-label="店舗の用途"></select>
@@ -112,7 +117,7 @@ async function setUpStoreKey(canChooseUseCase: boolean): Promise<void> {
 
 function askForCode(keyId: string, initialError: string): Promise<void> {
   const form = showForm(
-    `
+    html`
       <h2>店舗キーの入力</h2>
       <p>この端末で注文を見るには、店舗キーが必要です。店舗の管理者に確認してください。入力はこの端末で一度だけです。</p>
       <input type="text" id="keyInput" class="key-gate-input" aria-label="店舗キー"
@@ -158,9 +163,12 @@ export function takeLinkParams(): URLSearchParams {
  * Make the store key available, asking the user only when this device does not have it
  */
 export async function requireStoreKey(
-  { role, key_id: keyId, plaintext_order_ids: oldOrderIds }: StoreState,
+  { role, key_id: keyId, plaintext_order_ids: listed }: StoreState,
   linkCode: string | null
 ): Promise<void> {
+  // Where the plugins accept only encrypted orders, what the server lists is not encrypted
+  const oldOrderIds = acceptsPlaintext() ? listed : [];
+
   if (!window.isSecureContext) {
     toast.error('暗号化にはHTTPSでの接続が必要です', 0);
     throw new Error('Web Crypto needs a secure context');

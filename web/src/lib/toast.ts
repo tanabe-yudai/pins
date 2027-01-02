@@ -2,6 +2,7 @@
  * Toast notification system
  */
 import { icon, type IconName } from './icons';
+import { setSanitizedContent } from './sanitize';
 import type { ToastType } from '../types';
 
 const ICONS: Record<ToastType, IconName> = {
@@ -46,7 +47,7 @@ class ToastManager {
     // Create icon element
     const iconSpan = document.createElement('span');
     iconSpan.className = 'toast-icon';
-    iconSpan.innerHTML = icon(ICONS[type]);
+    setSanitizedContent(iconSpan, icon(ICONS[type]));
 
     // Create message element
     const messageSpan = document.createElement('span');
@@ -56,7 +57,7 @@ class ToastManager {
     // Create close button
     const closeBtn = document.createElement('button');
     closeBtn.className = 'toast-close';
-    closeBtn.innerHTML = icon('close');
+    setSanitizedContent(closeBtn, icon('close'));
     closeBtn.setAttribute('aria-label', '閉じる');
     closeBtn.addEventListener('click', () => this.dismiss(toast));
 

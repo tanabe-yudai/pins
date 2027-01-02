@@ -1,15 +1,16 @@
 /**
- * HTML Sanitization utilities using DOMPurify
+ * The one way the pages put HTML in the document
  */
 import DOMPurify from 'dompurify';
+import { markupOf, type SafeHtml } from './html';
 
 /**
- * Safely set innerHTML with DOMPurify sanitization
- * This function wraps DOMPurify.sanitize to ensure XSS protection
- * @param element - Target HTML element
- * @param html - HTML content to set (will be sanitized)
+ * Replace the content of an element with HTML from an html`` template. DOMPurify removes
+ * scripts as well, in case a value got into the markup some other way.
  */
-export function setSanitizedContent(element: HTMLElement, html: string): void {
+export function setSanitizedContent(element: HTMLElement, content: SafeHtml): void {
   // Newer DOMPurify returns null when it cannot sanitize; show nothing then
-  element.replaceChildren(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }) ?? '');
+  element.replaceChildren(
+    DOMPurify.sanitize(markupOf(content), { RETURN_DOM_FRAGMENT: true }) ?? ''
+  );
 }

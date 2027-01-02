@@ -8,7 +8,9 @@
 import type { request } from './api';
 import type { User } from './auth';
 import { getRuntimeConfig } from './config';
+import type { html, SafeHtml } from './html';
 import type { IconName } from './icons';
+import { acceptsPlaintextWith } from './records';
 import type { toast } from './toast';
 import { googleMaps } from '../plugins/googleMaps';
 import { delivery } from '../plugins/delivery';
@@ -22,6 +24,8 @@ export interface WebCore {
   toast: typeof toast;
   /** Parameters after the # of a member link */
   linkParams: URLSearchParams;
+  /** Makes the HTML that a use case returns (see lib/html.ts) */
+  html: typeof html;
 }
 
 /** Look of a marker that is a dot */
@@ -67,11 +71,9 @@ export interface MapProvider {
 /**
  * What the pins of a store are for, such as deliveries. The API needs its counterpart (see
  * api/src/plugin.ts). C is what it adds to the contents of a pin, and H the contents of a
- * history entry. Both are stored encrypted.
- *
- * HTML that the methods return is sanitized before use.
+ * history entry. Both are stored encrypted. Markup is what its HTML is (see UseCase).
  */
-export interface UseCase<C extends object = object, H extends object = object> {
+export interface UseCaseOf<C extends object, H extends object, Markup> {
   /** The same as in the API */
   id: string;
   /** For administrators, who choose the use case of the store */
@@ -94,11 +96,11 @@ export interface UseCase<C extends object = object, H extends object = object> {
   /** Pages of its own, for the navbar */
   links?: { href: string; label: string; icon?: IconName }[];
   /** Inputs of the registration form, between the address and the note */
-  form?: { html: string; reset(): void; read(): C };
+  form?: { html: Markup; reset(): void; read(): C };
   /** Form on the detail page that adds an entry to the history */
   entryForm?: {
     title: string;
-    html: string;
+    html: Markup;
     reset(user: User): void;
     read(): { status: string; contents: H };
     /**
@@ -112,16 +114,34 @@ export interface UseCase<C extends object = object, H extends object = object> {
   /** Order of the list */
   compare(a: ListedPin<C, H>, b: ListedPin<C, H>): number;
   /** Line below the address in the list */
-  summaryHtml(pin: ListedPin<C, H>): string;
+  summaryHtml(pin: ListedPin<C, H>): Markup;
   /** End of the popup on the map */
-  popupHtml(pin: ListedPin<C, H>): string;
+  popupHtml(pin: ListedPin<C, H>): Markup;
   /** Rows below the address on the detail page */
-  detailHtml(pin: ListedPin<C, H>): string;
+  detailHtml(pin: ListedPin<C, H>): Markup;
   /** The entries to show, in order. By default all of them, newest first */
   arrangeHistory?(history: HistoryEntry<H>[]): HistoryEntry<H>[];
   /** Contents of a history entry */
-  historyHtml(entry: HistoryEntry<H>, pin: Pin<C>): string;
+  historyHtml(entry: HistoryEntry<H>, pin: Pin<C>): Markup;
 }
+
+/**
+ * A use case as a plugin gives it. Its HTML should come from html`` templates, which show
+ * every value as text; a plugin gets html from WebCore in init(). Strings of HTML, as before
+ * 1.1.0, still work, but the values in them are not escaped. The app sanitizes both.
+ */
+export type UseCase<C extends object = object, H extends object = object> = UseCaseOf<
+  C,
+  H,
+  SafeHtml | string
+>;
+
+/** A use case whose HTML is only from html``: those that come with the app, and the current one */
+export type SafeUseCase<C extends object = object, H extends object = object> = UseCaseOf<
+  C,
+  H,
+  SafeHtml
+>;
 
 export interface WebPlugin {
   /** Runs on every page after login, before anything about the store is loaded */
@@ -136,6 +156,11 @@ export interface WebPlugin {
   useCases?: UseCase[];
   /** Shows the maps, instead of Google Maps */
   map?: MapProvider;
+  /**
+   * Show and store only encrypted pins and history. Pins from before encryption are then not
+   * shown, nor encrypted, as if they could not be decrypted. Only the plugins decide this
+   */
+  encryptedOnly?: boolean;
 }
 
 /**
@@ -144,12 +169,22 @@ export interface WebPlugin {
  */
 export const plugins: WebPlugin[] = [googleMaps, delivery, visits];
 
+let loaded = false;
+
 /** Load the plugins. Rejects if one cannot be loaded: the app needs it then */
 export async function loadPlugins(): Promise<void> {
   const { pluginScript } = await getRuntimeConfig();
   const scripts = (pluginScript ?? '').split(',').filter(Boolean);
   const modules = await Promise.all(scripts.map(script => import(/* @vite-ignore */ script)));
   plugins.unshift(...modules.map(module => module.default));
+  loaded = true;
+}
+
+/** Whether pins from before encryption, which are plaintext, are shown and encrypted */
+export function acceptsPlaintext(): boolean {
+  // Before the plugins are loaded, it is not known yet
+  if (!loaded) throw new Error('The plugins are not loaded');
+  return acceptsPlaintextWith(plugins);
 }
 
 /** Headers that the plugins add to every API request */
