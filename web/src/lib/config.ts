@@ -15,10 +15,15 @@ let runtimeConfig: Promise<RuntimeConfig> | null = null;
  * Settings that nginx serves in /config.json, so that a prebuilt image can be configured
  */
 export function getRuntimeConfig(): Promise<RuntimeConfig> {
-  runtimeConfig ??= fetch('/config.json').then(response =>
-    // The development server has no /config.json, and answers with a page
-    response.headers.get('content-type')?.includes('json') ? response.json() : {}
-  );
+  runtimeConfig ??= fetch('/config.json').then(response => {
+    if (response.ok && response.headers.get('content-type')?.includes('json')) {
+      return response.json();
+    }
+    // The development server may have no /config.json, and answer with a page. Elsewhere the
+    // plugins it names are needed: without them, the app would not do what they ask
+    if (import.meta.env.DEV) return {};
+    throw new Error(`設定を読み込めませんでした（${response.status}）`);
+  });
   return runtimeConfig;
 }
 

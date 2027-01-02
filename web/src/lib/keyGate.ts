@@ -4,7 +4,7 @@
 import * as api from './api';
 import { deriveStoreKey, generateCode, normalizeCode } from './crypto';
 import { html, type SafeHtml } from './html';
-import { pluginLinkParams } from './plugin';
+import { acceptsPlaintext, pluginLinkParams } from './plugin';
 import { setSanitizedContent } from './sanitize';
 import { restoreStoreKey, saveStoreKey } from './storeKey';
 import { toast } from './toast';
@@ -163,9 +163,12 @@ export function takeLinkParams(): URLSearchParams {
  * Make the store key available, asking the user only when this device does not have it
  */
 export async function requireStoreKey(
-  { role, key_id: keyId, plaintext_order_ids: oldOrderIds }: StoreState,
+  { role, key_id: keyId, plaintext_order_ids: listed }: StoreState,
   linkCode: string | null
 ): Promise<void> {
+  // Where the plugins accept only encrypted orders, what the server lists is not encrypted
+  const oldOrderIds = acceptsPlaintext() ? listed : [];
+
   if (!window.isSecureContext) {
     toast.error('暗号化にはHTTPSでの接続が必要です', 0);
     throw new Error('Web Crypto needs a secure context');

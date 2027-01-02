@@ -6,7 +6,8 @@ import { getCsrfToken } from './auth';
 import { redirectToLogin } from './authGuard';
 import { decryptJson, encryptJson } from './crypto';
 import { getStoreKey } from './storeKey';
-import { pluginRequestHeaders } from './plugin';
+import { acceptsPlaintext, pluginRequestHeaders } from './plugin';
+import * as records from './records';
 import type {
   ApiError,
   HistoryEntry,
@@ -95,23 +96,17 @@ const encryptPinContents = (contents: PlaceContents): Promise<string> =>
 const encryptHistoryContents = (contents: object): Promise<string> =>
   encryptJson(getStoreKey(), 'history', contents);
 
-/**
- * Decrypt a pin. One from before encryption is plaintext, with its coordinates as strings.
- */
-async function decryptPin<T extends Stored<PinRecord>>(stored: T): Promise<T & Pin> {
-  if (stored.encrypted_data === null) {
-    const pin = stored as T & Pin;
-    return { ...pin, lat: Number(pin.lat), lng: Number(pin.lng) };
-  }
-  const contents = await decryptJson<PlaceContents>(getStoreKey(), 'order', stored.encrypted_data);
-  return { ...stored, ...contents };
-}
+/** Decides what is done with plaintext only when data arrives, after the plugins are loaded */
+const openOptions = (): records.OpenOptions => ({
+  decrypt: (type, encrypted) => decryptJson(getStoreKey(), type, encrypted),
+  acceptsPlaintext: acceptsPlaintext(),
+});
 
-async function decryptHistory(entry: Stored<HistoryRecord>): Promise<HistoryEntry> {
-  if (entry.encrypted_data === null) return entry;
-  const contents = await decryptJson<object>(getStoreKey(), 'history', entry.encrypted_data);
-  return { ...entry, ...contents };
-}
+const decryptPin = <T extends Stored<PinRecord>>(stored: T): Promise<T & Pin> =>
+  records.decryptPin(stored, openOptions());
+
+const decryptHistory = (entry: Stored<HistoryRecord>): Promise<HistoryEntry> =>
+  records.decryptHistory(entry, openOptions());
 
 type StoredWithHistory = Stored<PinRecord> & { history: Stored<HistoryRecord>[] };
 
@@ -159,6 +154,8 @@ export async function setUseCase(id: string): Promise<void> {
  * Encrypt an order that was created before encryption, including its history
  */
 export async function encryptStoredOrder(id: number): Promise<void> {
+  // The plaintext may not come from the store: it would be kept as if it did
+  if (!acceptsPlaintext()) throw new records.PlaintextRefusedError();
   const order = await request<
     Stored<PinRecord & OldOrder> & { history: Stored<HistoryRecord & OldHistoryEntry>[] }
   >(`/orders/${id}`);

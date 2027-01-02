@@ -20,7 +20,9 @@ type VisitContents = {
 type Visit = HistoryEntry<VisitContents>;
 type VisitPin = ListedPin<object, VisitContents>;
 
-const isVisit = (entry: Visit): boolean => entry.status === 'visited';
+/** An entry without contents, which could not be corrected, is not counted */
+const isVisit = (entry: Visit): boolean =>
+  entry.status === 'visited' && typeof entry.visited_on === 'string';
 
 /** Date of the last visit, or an empty string, which sorts first */
 const lastVisit = ({ history = [] }: VisitPin): string =>

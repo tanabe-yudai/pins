@@ -10,6 +10,7 @@ import type { User } from './auth';
 import { getRuntimeConfig } from './config';
 import type { html, SafeHtml } from './html';
 import type { IconName } from './icons';
+import { acceptsPlaintextWith } from './records';
 import type { toast } from './toast';
 import { googleMaps } from '../plugins/googleMaps';
 import { delivery } from '../plugins/delivery';
@@ -155,6 +156,11 @@ export interface WebPlugin {
   useCases?: UseCase[];
   /** Shows the maps, instead of Google Maps */
   map?: MapProvider;
+  /**
+   * Show and store only encrypted pins and history. Pins from before encryption are then not
+   * shown, nor encrypted, as if they could not be decrypted. Only the plugins decide this
+   */
+  encryptedOnly?: boolean;
 }
 
 /**
@@ -163,12 +169,22 @@ export interface WebPlugin {
  */
 export const plugins: WebPlugin[] = [googleMaps, delivery, visits];
 
+let loaded = false;
+
 /** Load the plugins. Rejects if one cannot be loaded: the app needs it then */
 export async function loadPlugins(): Promise<void> {
   const { pluginScript } = await getRuntimeConfig();
   const scripts = (pluginScript ?? '').split(',').filter(Boolean);
   const modules = await Promise.all(scripts.map(script => import(/* @vite-ignore */ script)));
   plugins.unshift(...modules.map(module => module.default));
+  loaded = true;
+}
+
+/** Whether pins from before encryption, which are plaintext, are shown and encrypted */
+export function acceptsPlaintext(): boolean {
+  // Before the plugins are loaded, it is not known yet
+  if (!loaded) throw new Error('The plugins are not loaded');
+  return acceptsPlaintextWith(plugins);
 }
 
 /** Headers that the plugins add to every API request */
